@@ -18,3 +18,7 @@ backups/
 _backups/
 _reference_bank/
 _Reference_bank/
+
+# Worktrees & SDD scratch
+.worktrees/
+.superpowers/
