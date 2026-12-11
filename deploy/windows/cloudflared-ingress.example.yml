@@ -1,0 +1,19 @@
+# Cloudflare Tunnel Ingress Template for layout.onestudio.kr
+# Copy or merge into your cloudflared config.yml on the onestudio Windows PC:
+#   - Service mode (typical): C:\ProgramData\cloudflared\config.yml
+#   - User mode:              C:\Users\<USER>\.cloudflared\config.yml
+
+tunnel: <TUNNEL-UUID>
+credentials-file: C:\ProgramData\cloudflared\<TUNNEL-UUID>.json
+
+ingress:
+  # LayoutStudio v2 (Node adapter running on loopback 127.0.0.1:3000)
+  - hostname: layout.onestudio.kr
+    service: http://127.0.0.1:3000
+
+  # Keep any existing onestudio.kr hostnames above the catch-all rule:
+  # - hostname: app.onestudio.kr
+  #   service: http://127.0.0.1:8080
+
+  # Required catch-all rule MUST remain last
+  - service: http_status:404
