@@ -114,7 +114,7 @@ describe.each(cases)('default names in %s', (language, names) => {
 describe('names that exist are never translated', () => {
   it('keeps stored names through a language change and a reload, and stores a room\'s name when the room is first changed', async () => {
     await locale.set('de');
-    const project = houseTemplates[0].create();
+    const project = houseTemplates.find(template => template.name === 'Studio Apartment')!.create();
     loadProject(project);
     const detected = resolveRooms(get(currentProject)!.floors[0]);
     detectedRoomsStore.set(detected);

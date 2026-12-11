@@ -1,4 +1,5 @@
 import type { Project, Floor, Wall, Door, Window, FurnitureItem } from '$lib/models/types';
+import { koreanApartmentTemplates } from '$lib/layoutstudio/koreanTemplates';
 import { templateProjectName } from './defaultNames';
 import { defaultFloorName } from './floors';
 
@@ -326,6 +327,7 @@ function createLShaped(): Project {
 }
 
 export const houseTemplates: HouseTemplate[] = [
+  ...koreanApartmentTemplates,
   {
     name: 'Studio Apartment',
     description: 'Open plan living/kitchen, bathroom, closet',
