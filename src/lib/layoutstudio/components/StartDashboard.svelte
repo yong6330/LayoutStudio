@@ -29,10 +29,13 @@
   import LibraryStorageNote from '$lib/components/LibraryStorageNote.svelte';
   import ProjectActionsMenu from '$lib/components/ProjectActionsMenu.svelte';
 
+  let { initialUser = null }: { initialUser?: ClientAuthUser | null } = $props();
+
   const openingLifetime = new AbortController();
   onDestroy(() => openingLifetime.abort());
 
-  let user = $state<ClientAuthUser | null>(null);
+  let localUser = $state<ClientAuthUser | null | undefined>(undefined);
+  const user = $derived(localUser !== undefined ? localUser : initialUser);
   let inviteRequired = $state(false);
   let authChecked = $state(false);
   let authModalOpen = $state(false);
@@ -96,14 +99,18 @@
 
   onMount(async () => {
     const session = await fetchAuthSession();
-    user = session.user;
+    localUser = session.user;
     inviteRequired = session.inviteRequired;
     authChecked = true;
+    if (!session.user) {
+      await goto(`${resolve('/')}?auth=login&next=${encodeURIComponent('/space')}`, { replaceState: true });
+      return;
+    }
     await Promise.all([withLibraryError(refreshProjects), refreshSharedTemplates()]);
   });
 
   async function handleAuthSuccess(loggedInUser: ClientAuthUser) {
-    user = loggedInUser;
+    localUser = loggedInUser;
     authModalOpen = false;
     actionNotice = null;
     await withLibraryError(refreshProjects);
@@ -111,8 +118,8 @@
 
   async function handleLogout() {
     await logoutAccount();
-    user = null;
-    await withLibraryError(refreshProjects);
+    localUser = null;
+    await goto(resolve('/'), { invalidateAll: true });
   }
 
   async function startFromFactory(create: () => unknown) {
@@ -357,12 +364,18 @@
 
       <div class="flex flex-wrap items-center gap-2.5">
         <a
+          href={resolve('/')}
+          class="rounded-lg border border-white/20 px-3 py-1.5 text-xs font-medium text-white/85 transition-colors hover:bg-white/10 hover:text-white"
+        >
+          랜딩 페이지
+        </a>
+        <a
           href={resolve('/about')}
           class="rounded-lg border border-white/20 px-3 py-1.5 text-xs font-medium text-white/85 transition-colors hover:bg-white/10 hover:text-white"
         >
           이용안내 · 정보
         </a>
-        {#if authChecked}
+        {#if authChecked || user}
           {#if user}
             <div class="flex items-center gap-2 rounded-lg bg-white/10 px-3 py-1.5 text-xs">
               <span class="font-semibold text-emerald-300">● {user.username}</span>

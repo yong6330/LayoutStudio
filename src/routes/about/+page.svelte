@@ -12,12 +12,20 @@
           이용안내 · 개인정보처리방침 · 제작자 정보 · 오픈소스 라이선스
         </p>
       </div>
-      <a
-        href={resolve('/')}
-        class="rounded-lg border border-white/25 px-3.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-white/10"
-      >
-        ← 시작 화면으로
-      </a>
+      <div class="flex flex-wrap items-center gap-2">
+        <a
+          href={resolve('/')}
+          class="rounded-lg border border-white/25 px-3.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-white/10"
+        >
+          ← 랜딩 페이지
+        </a>
+        <a
+          href={resolve('/space')}
+          class="rounded-lg bg-blue-500 px-3.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-blue-600"
+        >
+          내 SPACE →
+        </a>
+      </div>
     </div>
   </header>
 
@@ -31,7 +39,7 @@
       </p>
       <ol class="mt-4 list-decimal space-y-2 pl-5 text-sm leading-relaxed text-gray-700">
         <li>
-          <strong>템플릿 또는 내 도면으로 시작:</strong> 시작 화면에서 23㎡~102㎡ 한국 아파트 표준 템플릿을 선택하거나,
+          <strong>템플릿 또는 내 도면으로 시작:</strong> 내 SPACE(<code>/space</code>)에서 23㎡~102㎡ 한국 아파트 표준 템플릿을 선택하거나,
           <code>내 도면 이미지로 시작</code>을 눌러 PNG/JPEG/WebP 도면 이미지를 바로 불러옵니다.
         </li>
         <li>
@@ -42,7 +50,7 @@
           <strong>v0.1 JSON 가져오기:</strong> 기존 LayoutStudio v0.1 JSON 파일을 업로드하면 mm 좌표를 cm 기반 2D/3D 프로젝트로 자동 변환합니다.
         </li>
         <li>
-          <strong>저장 및 공유:</strong> 비회원 상태에서는 브라우저 로컬 저장소(IndexedDB)에 자동 저장되며, 로그인 시 서버 계정에 안전하게 동기화됩니다.
+          <strong>저장 및 공유:</strong> 로그인된 계정에 모든 프로젝트와 업로드 도면이 자동 동기화되며, PC와 모바일에서 이어서 편집할 수 있습니다.
           편집기 상단에서 읽기 전용 <code>공유 링크</code>를 발급하거나, <code>공유 템플릿으로 공개(배경 이미지 자동 제외)</code>로 벡터 평면을 공유할 수 있습니다.
         </li>
       </ol>

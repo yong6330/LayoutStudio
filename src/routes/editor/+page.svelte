@@ -6,7 +6,7 @@
   import { onMount } from 'svelte';
   import { get } from 'svelte/store';
   import { resolve } from '$app/paths';
-  import { replaceState } from '$app/navigation';
+  import { goto, replaceState } from '$app/navigation';
   import { page } from '$app/state';
   import { reportLoadingFailure } from '$lib/services/deployment';
   import { currentProject, activeFloor, calibrationMode, calibrationPoints, viewMode, selectedElementId, selectedRoomId, createDefaultProject, loadProject, selectedTool, placingFurnitureId, placingEntourageId, elevationWallId, elevationPickMode } from '$lib/stores/project';
@@ -155,7 +155,12 @@
     try {
       // A new plan's first floor is named in the interface language, which arrives just after the page mounts.
       await whenLocaleReady();
-      await fetchAuthSession();
+      const session = await fetchAuthSession();
+      if (!session.user) {
+        const next = `${window.location.pathname}${window.location.search}`;
+        await goto(`${resolve('/')}?auth=login&next=${encodeURIComponent(next)}`, { replaceState: true });
+        return;
+      }
       const url = new URL(window.location.href);
 
       // iOS capture handoff: ?import=CODE
@@ -560,7 +565,7 @@
       <p role="alert" class="max-w-lg px-6 text-center text-red-700">{projectServiceMessage(loadError, $locale)}</p>
       <button class="text-blue-700 underline" onclick={initializeEditor}>{$t('library.retry')}</button>
       <button class="text-blue-700 underline" onclick={backupLibrary}>{$t('library.backup')}</button>
-      <a class="text-blue-700 underline" href={resolve('/')}>{$t('editorRecovery.back')}</a>
+      <a class="text-blue-700 underline" href={resolve('/space')}>{$t('editorRecovery.back')}</a>
     {:else if importingCapture}
       <div class="w-8 h-8 border-4 border-blue-500 border-t-transparent rounded-full animate-spin" aria-hidden="true"></div>
       <p class="text-gray-400">{$t('editorRecovery.importing')}</p>

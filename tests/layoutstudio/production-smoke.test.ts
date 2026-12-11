@@ -133,12 +133,30 @@ describe('Production Node server smoke test', () => {
     expect(existsSync(join(dataDir, 'uploads'))).toBe(true);
   });
 
-  it('serves GET / with 200 HTML containing LayoutStudio', async () => {
+  it('serves GET / with 200 HTML containing LayoutStudio SPACE and OG metadata', async () => {
     const res = await fetch(`${baseUrl}/`);
     expect(res.status).toBe(200);
     expect(res.headers.get('content-type')).toMatch(/text\/html/);
     const html = await res.text();
-    expect(html).toContain('LayoutStudio');
+    expect(html).toContain('LayoutStudio SPACE');
+    expect(html).toContain('https://layoutstudio.onestudio.kr/');
+    expect(html).toContain('/assets/preview-image.png');
+    expect(html).not.toContain('v0.1.0-alpha');
+
+    const cssRes = await fetch(`${baseUrl}/styles/landing.css`);
+    expect(cssRes.status).toBe(200);
+    const imgRes = await fetch(`${baseUrl}/assets/preview-image.png`);
+    expect(imgRes.status).toBe(200);
+  });
+
+  it('redirects unauthenticated GET /space and GET /editor to /?auth=login&next=...', async () => {
+    const spaceRes = await fetch(`${baseUrl}/space`, { redirect: 'manual' });
+    expect(spaceRes.status).toBe(303);
+    expect(spaceRes.headers.get('location')).toBe('/?auth=login&next=%2Fspace');
+
+    const editorRes = await fetch(`${baseUrl}/editor?id=test-1`, { redirect: 'manual' });
+    expect(editorRes.status).toBe(303);
+    expect(editorRes.headers.get('location')).toBe('/?auth=login&next=%2Feditor%3Fid%3Dtest-1');
   });
 
   it('accepts POST requests matching ORIGIN=https://layout.onestudio.kr', async () => {

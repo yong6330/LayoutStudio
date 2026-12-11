@@ -179,7 +179,13 @@
           href={resolve('/')}
           class="shrink-0 rounded-md border border-white/20 px-2.5 py-1 text-xs font-semibold text-white/85 hover:bg-white/10"
         >
-          LayoutStudio
+          LayoutStudio SPACE
+        </a>
+        <a
+          href={resolve('/space')}
+          class="hidden sm:inline-block shrink-0 rounded-md border border-white/20 px-2.5 py-1 text-xs font-semibold text-white/85 hover:bg-white/10"
+        >
+          내 SPACE
         </a>
         <span class="shrink-0 rounded-full bg-amber-300 px-2.5 py-0.5 text-[11px] font-bold text-slate-900">
           읽기 전용 공유 미리보기
@@ -264,12 +270,20 @@
   <div class="flex h-screen flex-col items-center justify-center gap-4 bg-gray-50 px-6 text-center">
     {#if loadError}
       <p role="alert" class="max-w-md text-sm font-medium text-red-700">{loadError}</p>
-      <a
-        href={resolve('/')}
-        class="rounded-lg bg-slate-800 px-4 py-2 text-xs font-semibold text-white hover:bg-slate-700"
-      >
-        시작 화면으로 돌아가기
-      </a>
+      <div class="flex flex-wrap items-center justify-center gap-2">
+        <a
+          href={resolve('/')}
+          class="rounded-lg bg-slate-800 px-4 py-2 text-xs font-semibold text-white hover:bg-slate-700"
+        >
+          랜딩 페이지로 돌아가기
+        </a>
+        <a
+          href={resolve('/space')}
+          class="rounded-lg border border-gray-300 bg-white px-4 py-2 text-xs font-semibold text-gray-700 hover:bg-gray-50"
+        >
+          내 SPACE로 이동
+        </a>
+      </div>
     {:else}
       <div class="h-8 w-8 animate-spin rounded-full border-4 border-blue-500 border-t-transparent" aria-hidden="true"></div>
       <p class="text-sm text-gray-500">공유된 도면을 불러오는 중…</p>

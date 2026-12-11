@@ -111,9 +111,11 @@ describe('user guide link', () => {
       expect(source(file), file).toMatch(/USER_GUIDE_URL[^\n]*from '\$lib\/stores\/exportNotice'/);
       expect(source(file), file).toMatch(/href=\{USER_GUIDE_URL\} target="_blank" rel="noopener"/);
     }
-    expect(source('src/routes/+page.svelte')).toContain('<StartDashboard />');
+    expect(source('src/routes/space/+page.svelte')).toContain('<StartDashboard');
     for (const file of [
       'src/routes/+page.svelte',
+      'src/routes/space/+page.svelte',
+      'src/lib/layoutstudio/components/LandingPage.svelte',
       'src/lib/layoutstudio/components/StartDashboard.svelte',
       'src/lib/layoutstudio/components/LegalFooter.svelte',
       'src/routes/about/+page.svelte',

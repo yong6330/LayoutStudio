@@ -404,7 +404,7 @@
 <div data-testid="top-bar" class="h-12 bg-gradient-to-r from-slate-800 to-slate-700 flex items-center px-4 gap-1.5 xl:max-[1599px]:gap-1 max-xl:px-2 max-xl:gap-1 max-sm:px-1 max-sm:gap-0.5 shrink-0 shadow-sm whitespace-nowrap">
   <!-- Back to Projects (an embedded editor has no library: docs/embedding-v1.md) -->
   {#if !$embedUi.active}<span class="hidden min-[1440px]:inline-flex items-center font-bold tracking-tight text-white text-sm select-none shrink-0">LayoutStudio</span><div class="hidden min-[1440px]:block h-5 w-px bg-white/20 shrink-0"></div><a
-    href={resolve('/')}
+    href={resolve('/space')}
     class="flex shrink-0 items-center gap-1 text-white/70 hover:text-white text-sm transition-colors"
     title={$t('projectToolbar.back')}
   >

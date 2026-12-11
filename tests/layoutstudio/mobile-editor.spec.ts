@@ -1,38 +1,52 @@
 import { expect, test, type Page } from '@playwright/test';
 
+function uniqueUser(prefix: string): string {
+  return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
+}
+
+async function registerAndEnterSpace(page: Page, prefix: string, maxWidth?: number) {
+  await page.goto('/');
+  if (maxWidth !== undefined) {
+    await expect(page.evaluate(() => document.documentElement.scrollWidth)).resolves.toBeLessThanOrEqual(maxWidth);
+  }
+  await page.getByRole('button', { name: 'SPACE 시작하기' }).first().click();
+  const authDialog = page.getByRole('dialog');
+  await expect(authDialog).toBeVisible();
+  await authDialog.getByRole('button', { name: '회원가입', exact: true }).click();
+  await authDialog.getByLabel('닉네임').fill(uniqueUser(prefix));
+  await authDialog.getByLabel('비밀번호').fill('password123');
+  await authDialog.getByRole('button', { name: /가입하기|회원가입 완료/ }).click();
+  await expect(page).toHaveURL(/\/space$/);
+  if (maxWidth !== undefined) {
+    await expect(page.evaluate(() => document.documentElement.scrollWidth)).resolves.toBeLessThanOrEqual(maxWidth);
+  }
+}
+
 async function readSavedProjectById(page: Page, projectId: string) {
-  return page.evaluate((id) => {
-    return new Promise<{
-      id: string;
-      floors: Array<{
-        furniture: Array<{
-          id: string;
-          catalogId: string;
-          rotation: number;
-          width?: number;
-          depth?: number;
-          height?: number;
-          position: { x: number; y: number };
+  const res = await page.request.get(`/api/layoutstudio/projects/${encodeURIComponent(projectId)}`);
+  if (res.status() === 404) return null;
+  if (!res.ok()) {
+    throw new Error(`Failed to fetch saved project ${projectId}: ${res.status()}`);
+  }
+  const body = (await res.json()) as {
+    project: {
+      data: {
+        id: string;
+        floors: Array<{
+          furniture: Array<{
+            id: string;
+            catalogId: string;
+            rotation: number;
+            width?: number;
+            depth?: number;
+            height?: number;
+            position: { x: number; y: number };
+          }>;
         }>;
-      }>;
-    } | null>((resolve, reject) => {
-      const req = indexedDB.open('openplan3d-local', 1);
-      req.onerror = () => reject(req.error);
-      req.onsuccess = () => {
-        const db = req.result;
-        const tx = db.transaction('projects', 'readonly');
-        const getReq = tx.objectStore('projects').get(id);
-        getReq.onerror = () => {
-          db.close();
-          reject(getReq.error);
-        };
-        getReq.onsuccess = () => {
-          db.close();
-          resolve(getReq.result ? JSON.parse(getReq.result as string) : null);
-        };
       };
-    });
-  }, projectId);
+    };
+  };
+  return body.project.data;
 }
 
 test.describe('Mobile & Tablet Touch UX (< 768px)', () => {
@@ -41,8 +55,7 @@ test.describe('Mobile & Tablet Touch UX (< 768px)', () => {
   test('renders mobile action bar without horizontal overflow, adds Korean preset at center, edits/rotates 90°/duplicates/deletes/undoes, and toggles 2D/3D', async ({
     page,
   }) => {
-    await page.goto('/');
-    await expect(page.evaluate(() => document.documentElement.scrollWidth)).resolves.toBeLessThanOrEqual(390);
+    await registerAndEnterSpace(page, 'mob_main', 390);
 
     await page.getByRole('button', { name: /84㎡ 4Bay 판상형/ }).tap();
     await expect(page).toHaveURL(/\/editor\?id=/);
@@ -179,7 +192,7 @@ test.describe('Mobile & Tablet Touch UX (< 768px)', () => {
   test('auto-closes MobileCatalogSheet on resize to >= 768px and avoids spurious undo on W/D/H focus+blur', async ({
     page,
   }) => {
-    await page.goto('/');
+    await registerAndEnterSpace(page, 'mob_resize', 390);
     await page.getByRole('button', { name: /23㎡ 원룸/ }).tap();
     await expect(page).toHaveURL(/\/editor\?id=/);
 
@@ -217,7 +230,7 @@ test.describe('Mobile & Tablet Touch UX (< 768px)', () => {
   });
 
   test('supports two-finger pinch zoom on the 2D canvas', async ({ page }) => {
-    await page.goto('/');
+    await registerAndEnterSpace(page, 'mob_pinch', 390);
     await page.getByRole('button', { name: /23㎡ 원룸/ }).tap();
     await expect(page).toHaveURL(/\/editor\?id=/);
 
@@ -255,7 +268,7 @@ test.describe('Mobile & Tablet Touch UX (< 768px)', () => {
   test('supports modal isolation for MobileCatalogSheet, mobile BuildPanel drawer, and Look-mode/non-furniture PropertiesPanel above MobileActionBar', async ({
     page,
   }) => {
-    await page.goto('/');
+    await registerAndEnterSpace(page, 'mob_modal', 390);
     await page.getByRole('button', { name: /23㎡ 원룸/ }).tap();
     await expect(page).toHaveURL(/\/editor\?id=/);
 
@@ -358,7 +371,7 @@ test.describe('Desktop ObjectsPanel Korean presets (>= 768px)', () => {
   test.use({ viewport: { width: 1440, height: 900 } });
 
   test('shows 한국 주거 추천 quick section in ObjectsPanel and hides mobile action bar', async ({ page }) => {
-    await page.goto('/');
+    await registerAndEnterSpace(page, 'desk_presets');
     await page.getByRole('button', { name: /23㎡ 원룸/ }).click();
     await expect(page).toHaveURL(/\/editor\?id=/);
 

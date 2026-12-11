@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { get } from 'svelte/store';
+  import { goto } from '$app/navigation';
   import { resolve } from '$app/paths';
   import type { Project } from '$lib/models/types';
   import { currentProject, loadProject } from '$lib/stores/project';
@@ -242,9 +243,16 @@
   }
 
   async function handleLogout() {
+    const project = get(currentProject);
+    if (user && project && get(saveState) !== 'saved') {
+      await localStore.save(project).catch(() => {});
+      markClean();
+    }
     await logoutAccount();
     user = null;
     recoveryDraft = null;
+    markClean();
+    await goto(resolve('/'), { invalidateAll: true });
   }
 
   async function handleConflictLoadLatest() {
@@ -393,6 +401,12 @@
       공유 템플릿으로 공개(배경 이미지 자동 제외)
     </button>
     <a
+      href={resolve('/')}
+      class="hidden md:inline-block rounded px-2 py-1 text-[11px] text-white/75 hover:bg-white/10 hover:text-white"
+    >
+      랜딩 페이지
+    </a>
+    <a
       href={resolve('/about')}
       class="hidden sm:inline-block rounded px-2 py-1 text-[11px] text-white/75 hover:bg-white/10 hover:text-white"
     >
@@ -519,7 +533,7 @@
           공유 템플릿으로 공개 (배경 이미지 자동 제외)
         </h2>
         <p class="mt-1 text-xs text-gray-500">
-          시작 화면의 공유 템플릿 갤러리에 벡터 평면도를 등록합니다.
+          내 SPACE의 공유 템플릿 갤러리에 벡터 평면도를 등록합니다.
         </p>
       </div>
       <button
@@ -544,10 +558,10 @@
         </p>
         <div class="flex items-center justify-end gap-2">
           <a
-            href={resolve('/')}
+            href={resolve('/space')}
             class="rounded-lg border border-gray-300 px-3 py-1.5 text-xs font-semibold text-gray-700 hover:bg-gray-50"
           >
-            시작 화면에서 보기
+            내 SPACE에서 보기
           </a>
           <button
             type="button"
