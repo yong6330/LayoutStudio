@@ -10,6 +10,14 @@
 
 원본 MIT 라이선스 전문은 [THIRD_PARTY_LICENSES/openPlan3D-MIT.txt](../THIRD_PARTY_LICENSES/openPlan3D-MIT.txt) 및 [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md)에 보존되어 있습니다.
 
+## AI/CV 도면 벡터화 및 순수 JS 이미지 디코더
+
+| 이름 | 저장소 | 라이선스 | 용도 |
+| --- | --- | --- | --- |
+| `Chunling1/OpenBIM-FloorPlan-AI` | https://github.com/Chunling1/OpenBIM-FloorPlan-AI | MIT | 선택적 PyTorch UNet/ResNet34 도면 세그멘테이션 가중치(`M2_DA_FT_v2_best.pt`) 및 HSV 주석 필터링 참조 (`vectorizer/server.py`) |
+| `pngjs` | https://github.com/pngjs/pngjs | MIT | 네이티브 바인딩 없는 순수 JavaScript PNG 디코더 |
+| `jpeg-js` | https://github.com/eugeneware/jpeg-js | BSD-3-Clause | 네이티브 바인딩 없는 순수 JavaScript JPEG 디코더 |
+
 ## `v0.1.0-alpha` 정적 아카이브 당시 주요 라이브러리
 
 정적 웹 앱(`v0.1.0-alpha`, Git 태그 `v0.1-static-archive`로 보존)에서는 다음 오픈소스 라이브러리를 사용했습니다.

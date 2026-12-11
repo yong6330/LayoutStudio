@@ -13,6 +13,25 @@ LayoutStudio (formerly `Layoutstudio`, archived at Git tags `v0.1.0-alpha` and `
 - Full License Text: [THIRD_PARTY_LICENSES/openPlan3D-MIT.txt](THIRD_PARTY_LICENSES/openPlan3D-MIT.txt)
 - Usage: Core SvelteKit + Three.js 2D/3D floor plan editor, geometry engine, room/opening modeling, i18n framework, and catalog assets.
 
+## Floorplan AI/CV Vectorizer & Pure-JS Image Decoders
+
+### OpenBIM-FloorPlan-AI (`Chunling1/OpenBIM-FloorPlan-AI`)
+- Repository: https://github.com/Chunling1/OpenBIM-FloorPlan-AI
+- License: MIT
+- Usage: Optional PyTorch UNet/ResNet34 segmentation weights (`M2_DA_FT_v2_best.pt`) and HSV annotation-filtering methodology used in `vectorizer/server.py` and the built-in CV fallback.
+
+### `pngjs`
+- Repository: https://github.com/pngjs/pngjs
+- Copyright: `Copyright (c) 2015 Luke Page & Original Contributors`
+- License: MIT
+- Usage: Pure-JavaScript PNG decoding for server-side floorplan vectorization (`src/lib/layoutstudio/server/vectorizer.ts`).
+
+### `jpeg-js`
+- Repository: https://github.com/eugeneware/jpeg-js
+- Copyright: `Copyright (c) 2014 Eugene Ware`
+- License: BSD-3-Clause
+- Usage: Pure-JavaScript JPEG decoding for server-side floorplan vectorization (`src/lib/layoutstudio/server/vectorizer.ts`).
+
 ## Historical References (`v0.1.0-alpha` Static Archive)
 
 The archived `v0.1.0-alpha` / `v0.1-static-archive` static prototype referenced the following libraries and projects:

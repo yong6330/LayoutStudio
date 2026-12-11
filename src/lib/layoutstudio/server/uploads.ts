@@ -62,6 +62,8 @@ export function detectImageMime(buffer: Uint8Array): AllowedUploadMime | null {
   return null;
 }
 
+export const sniffImageMime = detectImageMime;
+
 export function extensionForMime(mime: string): string {
   switch (mime) {
     case 'image/png':

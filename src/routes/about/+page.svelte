@@ -148,6 +148,30 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.</pre>
       </div>
 
+      <div class="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 class="text-sm font-bold text-gray-900">OpenBIM-FloorPlan-AI (Chunling1/OpenBIM-FloorPlan-AI)</h3>
+            <p class="text-xs text-gray-600">
+              Repository:
+              <a
+                href="https://github.com/Chunling1/OpenBIM-FloorPlan-AI"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="text-blue-600 underline"
+              >https://github.com/Chunling1/OpenBIM-FloorPlan-AI</a>
+              · 도면 이미지 AI 세그멘테이션 사이드카 및 HSV 필터링 참조
+            </p>
+          </div>
+          <span class="rounded-full bg-green-100 px-2.5 py-0.5 text-xs font-semibold text-green-700">
+            MIT License
+          </span>
+        </div>
+        <p class="mt-2 text-xs text-gray-600">
+          서버 내장 이미지 벡터화 디코더: <strong>pngjs</strong> (MIT) · <strong>jpeg-js</strong> (BSD-3-Clause)
+        </p>
+      </div>
+
       <div class="mt-4 text-xs text-gray-500">
         <p class="font-semibold text-gray-700">v0.1.0-alpha 아카이브 당시 참고 및 사용 라이브러리:</p>
         <p class="mt-1">
