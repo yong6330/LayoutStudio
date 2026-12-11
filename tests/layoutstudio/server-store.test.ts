@@ -18,10 +18,12 @@ import { POST as uploadsPost } from '../../src/routes/api/layoutstudio/uploads/+
 import { GET as uploadGet } from '../../src/routes/api/layoutstudio/uploads/[id]/+server';
 import { createServerStore } from '$lib/layoutstudio/client/serverStore';
 import {
+  getActiveServerStore,
   localStore,
   ProjectConflictError,
   setServerStoreAuthenticated,
 } from '$lib/services/datastore';
+import { fetchAuthSession, logoutAccount } from '$lib/layoutstudio/client/auth';
 import { startEmbedSession } from '$lib/embed/session';
 import { readProject } from '$lib/utils/projectValidation';
 import { roomProject } from '../fixtures/project';
@@ -581,6 +583,47 @@ describe('createServerStore & projectValidation upload URL support', () => {
         vi.doUnmock('$lib/layoutstudio/client/serverStore');
         vi.resetModules();
       }
+    });
+
+    it('preserves ServerDataStore version cache across repeated fetchAuthSession calls for the same user', async () => {
+      const db = getDb(dir);
+      const alice = registerUser(db, { username: 'alice', password: 'password123' }).user;
+      const routeFetch = makeRouteFetch(alice);
+
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+          const url = typeof input === 'string' ? input : input.toString();
+          if (url === '/api/layoutstudio/auth/me') {
+            return new Response(
+              JSON.stringify({ user: alice, inviteRequired: false }),
+              { status: 200, headers: { 'Content-Type': 'application/json' } }
+            );
+          }
+          if (url === '/api/layoutstudio/auth/logout') {
+            return new Response(JSON.stringify({ ok: true }), { status: 200 });
+          }
+          return routeFetch(input, init);
+        })
+      );
+
+      await fetchAuthSession();
+      const firstStore = await getActiveServerStore();
+      const project = roomProject();
+      project.name = 'Initial Save';
+      await localStore.save(project);
+
+      // Second fetchAuthSession() for the same user (e.g., EditorCloudBar mount after initializeEditor)
+      // must keep the same ServerDataStore instance and cached version so subsequent saves don't 409.
+      await fetchAuthSession();
+      const secondStore = await getActiveServerStore();
+      expect(secondStore).toBe(firstStore);
+
+      project.name = 'Updated Without False Conflict';
+      await expect(localStore.save(project)).resolves.toBeUndefined();
+      expect((await localStore.load(project.id))?.name).toBe('Updated Without False Conflict');
+
+      await logoutAccount();
     });
   });
 });

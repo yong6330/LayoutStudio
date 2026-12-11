@@ -50,7 +50,7 @@
     <div class="flex max-h-[85vh] flex-col text-slate-800">
       <div class="flex items-start justify-between gap-4 border-b border-slate-100 px-5 py-4">
         <div>
-          <h2 id="ls-conflict-title" class="text-lg font-semibold text-slate-900">
+          <h2 id="ls-conflict-title" class="text-lg font-semibold text-gray-900">
             다른 기기 또는 탭에서 수정되었습니다
           </h2>
           <p id="ls-conflict-description" class="mt-1 text-sm text-slate-600">

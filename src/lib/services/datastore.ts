@@ -237,6 +237,15 @@ function canProbeSession(): boolean {
   );
 }
 
+/** Inspect current server-store routing state and epoch. */
+export function getServerStoreAuthenticated(): boolean | null {
+  return authenticatedState;
+}
+
+export function getServerStoreAuthEpoch(): number {
+  return authEpoch;
+}
+
 /** Update the store routing state when a user logs in, logs out, or restores session state. */
 export function setServerStoreAuthenticated(authenticated: boolean | null): void {
   authEpoch += 1;

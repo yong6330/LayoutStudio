@@ -9,7 +9,9 @@
   import { replaceState } from '$app/navigation';
   import { page } from '$app/state';
   import { reportLoadingFailure } from '$lib/services/deployment';
-  import { currentProject, viewMode, selectedElementId, selectedRoomId, createDefaultProject, loadProject, selectedTool, placingFurnitureId, placingEntourageId, elevationWallId, elevationPickMode } from '$lib/stores/project';
+  import { currentProject, activeFloor, calibrationMode, calibrationPoints, viewMode, selectedElementId, selectedRoomId, createDefaultProject, loadProject, selectedTool, placingFurnitureId, placingEntourageId, elevationWallId, elevationPickMode } from '$lib/stores/project';
+  import { fetchAuthSession } from '$lib/layoutstudio/client/auth';
+  import EditorCloudBar from '$lib/layoutstudio/components/EditorCloudBar.svelte';
   import { USER_GUIDE_URL } from '$lib/stores/exportNotice';
   import { interchangeProjectName } from '$lib/utils/interchange';
   import { captureProjectName } from '$lib/utils/defaultNames';
@@ -146,6 +148,7 @@
     try {
       // A new plan's first floor is named in the interface language, which arrives just after the page mounts.
       await whenLocaleReady();
+      await fetchAuthSession();
       const url = new URL(window.location.href);
 
       // iOS capture handoff: ?import=CODE
@@ -172,6 +175,12 @@
         if (project) {
           loadProject(project);
           markClean();
+          if (url.searchParams.get('fit') === '1' && get(activeFloor)?.backgroundImage && !get(viewOnly)) {
+            calibrationPoints.set([]);
+            calibrationMode.set(true);
+            url.searchParams.delete('fit');
+            replaceState(url, page.state);
+          }
         } else {
           const p = createDefaultProject();
           loadProject(p);
@@ -202,10 +211,12 @@
     return () => { left = true; stop(); };
   }
 
+  let embeddedMode = $state(false);
   onMount(() => {
     // Look or Edit: the user's last choice, or Look on a phone or tablet (stores/viewOnly.ts).
     startEditorMode();
     const embedded = isEmbedded();
+    embeddedMode = embedded;
     const stopEmbedded = embedded ? startEmbedded() : (void initializeEditor(), () => {});
     // Local agent bridge (dev server only): agents read and edit this project; see docs/agent-bridge.md.
     const stopAgentBridge = startAgentBridge();
@@ -272,18 +283,19 @@
 {#if ready}
   <div class="h-screen flex flex-col overflow-hidden">
     <TopBar onToggleLayers={() => showLayers = !showLayers} layersOpen={showLayers} onToggleHistory={toggleHistory} historyOpen={showUndoHistory} onHelp={() => showHelp = !showHelp} />
+    {#if !embeddedMode}<EditorCloudBar />{/if}
     <!-- Keep canvas/viewer controls beneath toolbar menus and project dialogs. -->
     <div class="flex flex-1 overflow-hidden isolate">
       {#if mode === '2d' && !$viewOnly}
         <!-- Build panel: inline sidebar on md+, off-canvas drawer on phones. Look has nothing to build with. -->
         {#if buildPanelOpen}
           <div
-            class="md:hidden fixed inset-x-0 top-12 bottom-0 bg-black/40 z-40"
+            class="md:hidden fixed inset-x-0 {embeddedMode ? 'top-12' : 'top-[5.25rem]'} bottom-0 bg-black/40 z-40"
             onclick={() => buildPanelOpen = false}
             aria-hidden="true"
           ></div>
         {/if}
-        <div class="h-full max-md:fixed max-md:left-0 max-md:top-12 max-md:bottom-0 max-md:h-auto max-md:z-50 max-md:shadow-2xl max-md:transition-transform max-md:duration-200 {buildPanelOpen ? '' : 'max-md:-translate-x-full'}">
+        <div class="h-full max-md:fixed max-md:left-0 {embeddedMode ? 'max-md:top-12' : 'max-md:top-[5.25rem]'} max-md:bottom-0 max-md:h-auto max-md:z-50 max-md:shadow-2xl max-md:transition-transform max-md:duration-200 {buildPanelOpen ? '' : 'max-md:-translate-x-full'}">
           <BuildPanel />
         </div>
       {/if}
