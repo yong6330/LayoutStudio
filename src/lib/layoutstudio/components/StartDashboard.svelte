@@ -22,6 +22,8 @@
     fetchTemplatesCatalog,
     type SharedTemplateSummary,
   } from '$lib/layoutstudio/client/shareAndTemplate';
+  import { vectorizeAndCreateProject } from '$lib/layoutstudio/client/apartments';
+  import ApartmentSearchSection from './ApartmentSearchSection.svelte';
   import AuthModal from './AuthModal.svelte';
   import LegalFooter from './LegalFooter.svelte';
   import LibraryRestoreDialog from '$lib/components/LibraryRestoreDialog.svelte';
@@ -62,6 +64,7 @@
   let actionBusy = $state(false);
 
   let imageFileInput: HTMLInputElement;
+  let vectorizeFileInput: HTMLInputElement;
   let jsonFileInput: HTMLInputElement;
 
   async function withLibraryError(action: () => Promise<void>) {
@@ -183,6 +186,25 @@
       await goto(resolve(`/editor?id=${encodeURIComponent(project.id)}&fit=1`));
     } catch (err) {
       actionNotice = err instanceof Error ? err.message : '도면 이미지를 불러오지 못했습니다.';
+    } finally {
+      busyMessage = null;
+    }
+  }
+
+  async function onVectorizeSelected(event: Event) {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file || busyMessage) return;
+
+    actionNotice = null;
+    busyMessage = '도면에서 벽·방 구조를 추출하는 중...';
+    try {
+      const baseName = file.name.replace(/\.[^.]+$/, '').trim() || undefined;
+      const result = await vectorizeAndCreateProject({ file, name: baseName });
+      await goto(`${resolve('/editor')}?id=${encodeURIComponent(result.projectId)}`);
+    } catch (err) {
+      actionNotice = err instanceof Error ? err.message : '도면 이미지를 AI 벡터 도면으로 변환하지 못했습니다.';
     } finally {
       busyMessage = null;
     }
@@ -312,6 +334,13 @@
   onchange={onImageSelected}
 />
 <input
+  bind:this={vectorizeFileInput}
+  type="file"
+  accept="image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp"
+  class="hidden"
+  onchange={onVectorizeSelected}
+/>
+<input
   bind:this={jsonFileInput}
   type="file"
   accept=".json,.zip"
@@ -403,6 +432,12 @@
   </header>
 
   <main class="mx-auto w-full max-w-6xl flex-1 space-y-10 px-6 py-8">
+    <ApartmentSearchSection
+      enabled={Boolean(user)}
+      disabled={Boolean(busyMessage)}
+      openingSignal={openingLifetime.signal}
+    />
+
     <!-- Quick Start Action Strip -->
     <section aria-label="빠른 시작" class="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
       <div class="flex flex-wrap items-center justify-between gap-4">
@@ -421,6 +456,15 @@
           >
             <span>🖼️</span>
             <span>내 도면 이미지로 시작</span>
+          </button>
+          <button
+            type="button"
+            disabled={Boolean(busyMessage)}
+            onclick={() => vectorizeFileInput.click()}
+            class="inline-flex items-center gap-2 rounded-xl bg-slate-800 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-slate-700 disabled:opacity-50"
+          >
+            <span>✨</span>
+            <span>AI 도면 자동 2D/3D 변환</span>
           </button>
           <button
             type="button"

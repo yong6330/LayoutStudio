@@ -1,7 +1,37 @@
 import { expect, test } from '@playwright/test';
+import { PNG } from 'pngjs';
 
 const PNG_1X1_BASE64 =
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+
+function synthesizeMultiRoomPngBuffer(): Buffer {
+  const width = 300;
+  const height = 220;
+  const png = new PNG({ width, height });
+  for (let i = 0; i < png.data.length; i += 4) {
+    png.data[i] = 255;
+    png.data[i + 1] = 255;
+    png.data[i + 2] = 255;
+    png.data[i + 3] = 255;
+  }
+  const paintRect = (x0: number, y0: number, x1: number, y1: number) => {
+    for (let y = y0; y <= y1; y++) {
+      for (let x = x0; x <= x1; x++) {
+        const idx = (y * width + x) * 4;
+        png.data[idx] = 20;
+        png.data[idx + 1] = 20;
+        png.data[idx + 2] = 20;
+        png.data[idx + 3] = 255;
+      }
+    }
+  };
+  paintRect(24, 24, 276, 29);
+  paintRect(24, 190, 276, 195);
+  paintRect(24, 24, 29, 195);
+  paintRect(271, 24, 276, 195);
+  paintRect(170, 24, 175, 195);
+  return PNG.sync.write(png);
+}
 
 function uniqueUser(prefix: string): string {
   return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
@@ -249,8 +279,155 @@ test.describe('LayoutStudio landing page, auth gate, SPACE dashboard, share clon
     await expect(page.locator('#creator').getByText(/ONE STUDIO · 용석희/)).toBeVisible();
     await expect(page.getByRole('heading', { name: /LayoutStudio SPACE/ })).toBeVisible();
     await expect(page.locator('#licenses').getByRole('heading', { name: /openPlan3D/ })).toBeVisible();
-    await expect(page.locator('#licenses').getByText('MIT License', { exact: true })).toBeVisible();
+    await expect(page.locator('#licenses').getByRole('heading', { name: /OpenBIM-FloorPlan-AI/ })).toBeVisible();
+    await expect(page.locator('#licenses').getByText('MIT License', { exact: true }).first()).toBeVisible();
     await expect(page.getByRole('link', { name: /랜딩 페이지/ })).toHaveAttribute('href', '/');
     await expect(page.getByRole('link', { name: /내 SPACE/ })).toHaveAttribute('href', '/space');
+  });
+
+  test('searches apartment complex, AI-vectorizes PNG floorplan, registers vector floorplan, and re-opens cleanly', async ({
+    page,
+  }) => {
+    const username = uniqueUser('aptvec');
+    let registeredFloorplanId: string | null = null;
+
+    try {
+      // 1. Visit `/` -> navigate to `/space` (redirects to `/?auth=login`) -> register -> lands on `/space`
+      await page.goto('/');
+      await expect(page).toHaveURL(/\/$/);
+      await page.goto('/space');
+      await expect(page).toHaveURL(/\/\?auth=login&next=%2Fspace/);
+
+      const authDialog = page.getByRole('dialog');
+      await expect(authDialog).toBeVisible();
+      await authDialog.getByRole('button', { name: '회원가입', exact: true }).click();
+      await authDialog.getByLabel('닉네임').fill(username);
+      await authDialog.getByLabel('비밀번호').fill('password123');
+      await authDialog.getByRole('button', { name: /가입하기|회원가입 완료/ }).click();
+      await expect(page).toHaveURL(/\/space$/);
+
+      // 2. Search "래미안 원베일리" -> select -> verify area buttons (84㎡) appear
+      const aptSection = page.locator('section[aria-labelledby="ls-apt-search-heading"]');
+      await expect(aptSection).toBeVisible();
+      const searchInput = aptSection.getByLabel('우리 집 아파트 이름으로 도면 찾기');
+      await searchInput.fill('래미안 원베일리');
+
+      const raemianCard = aptSection.getByRole('button', { name: /래미안 원베일리/ }).first();
+      await expect(raemianCard).toBeVisible();
+      await raemianCard.click();
+
+      const detailPanel = aptSection.getByTestId('apt-detail-panel');
+      await expect(detailPanel).toBeVisible();
+      const area84Btn = detailPanel.getByRole('button', { name: /84㎡/ }).first();
+      await expect(area84Btn).toBeVisible();
+
+      // 3. Upload a generated multi-room PNG via "도면 사진 → AI 자동 2D/3D 변환" -> lands in `/editor` with extracted walls
+      const chooserPromise = page.waitForEvent('filechooser');
+      await detailPanel.getByRole('button', { name: /도면 사진 → AI 자동 2D\/3D 변환/ }).click();
+      const chooser = await chooserPromise;
+      await chooser.setFiles({
+        name: 'onebailey-84.png',
+        mimeType: 'image/png',
+        buffer: synthesizeMultiRoomPngBuffer(),
+      });
+
+      await expect(page).toHaveURL(/\/editor\?id=/);
+      await expect(page.getByRole('application').locator('canvas').first()).toBeVisible();
+
+      const vectorizedId = new URL(page.url()).searchParams.get('id')!;
+      const savedVecRes = await page.request.get(
+        `/api/layoutstudio/projects/${encodeURIComponent(vectorizedId)}`
+      );
+      expect(savedVecRes.ok()).toBe(true);
+      const savedVecJson = (await savedVecRes.json()) as {
+        project: {
+          data: {
+            floors: Array<{
+              walls: unknown[];
+              rooms: unknown[];
+              backgroundImage?: { dataUrl: string; opacity: number; locked: boolean };
+            }>;
+          };
+        };
+      };
+      expect(savedVecJson.project.data.floors[0].walls.length).toBeGreaterThanOrEqual(5);
+      expect(savedVecJson.project.data.floors[0].rooms.length).toBeGreaterThanOrEqual(2);
+      expect(savedVecJson.project.data.floors[0].backgroundImage?.opacity).toBe(0.35);
+      expect(savedVecJson.project.data.floors[0].backgroundImage?.locked).toBe(true);
+      expect(savedVecJson.project.data.floors[0].backgroundImage?.dataUrl).toMatch(
+        /^\/api\/layoutstudio\/uploads\//
+      );
+
+      // 4. Open "아파트 도면 등록", submit "84㎡ 테스트" -> return to `/space`, search again -> verify & re-open cleanly
+      await page.getByRole('button', { name: '아파트 도면 등록', exact: true }).click();
+      const registerDialog = page.getByRole('dialog');
+      await expect(registerDialog).toBeVisible();
+      await expect(registerDialog.getByText('래미안 원베일리')).toBeVisible();
+      await expect(
+        registerDialog.getByText('배경 도면 이미지는 자동 제거되고 벡터(벽·문·방) 구조만 등록됩니다')
+      ).toBeVisible();
+
+      await registerDialog.getByLabel(/평형 표기/).fill('84㎡ 테스트');
+
+      const regResponsePromise = page.waitForResponse(
+        (res) =>
+          res.url().includes('/api/layoutstudio/apartments/apt_kr_seocho_onebailey/floorplans') &&
+          res.request().method() === 'POST'
+      );
+      await registerDialog.getByRole('button', { name: '단지 도면 등록' }).click();
+      const regResponse = await regResponsePromise;
+      expect(regResponse.status()).toBe(201);
+      const regBody = (await regResponse.json()) as { floorplan: { id: string } };
+      registeredFloorplanId = regBody.floorplan.id;
+
+      await expect(registerDialog.getByText(/등록되었습니다/)).toBeVisible();
+      await registerDialog.getByRole('link', { name: '내 SPACE에서 보기' }).click();
+      await expect(page).toHaveURL(/\/space$/);
+
+      const spaceSearch = page
+        .locator('section[aria-labelledby="ls-apt-search-heading"]')
+        .getByLabel('우리 집 아파트 이름으로 도면 찾기');
+      await spaceSearch.fill('래미안 원베일리');
+
+      const updatedCard = page
+        .locator('section[aria-labelledby="ls-apt-search-heading"]')
+        .getByRole('button', { name: /래미안 원베일리/ })
+        .first();
+      await expect(updatedCard.getByText(/등록 도면/)).toBeVisible();
+      await updatedCard.click();
+
+      const registeredList = page.locator('section[aria-labelledby="ls-apt-search-heading"]');
+      await expect(registeredList.getByText('84㎡ 테스트').first()).toBeVisible();
+      await registeredList.getByRole('button', { name: '이 도면으로 시작' }).first().click();
+
+      await expect(page).toHaveURL(/\/editor\?id=/);
+      await expect(page.getByRole('application').locator('canvas').first()).toBeVisible();
+
+      const reopenedId = new URL(page.url()).searchParams.get('id')!;
+      const reopenedRes = await page.request.get(
+        `/api/layoutstudio/projects/${encodeURIComponent(reopenedId)}`
+      );
+      expect(reopenedRes.ok()).toBe(true);
+      const reopenedJson = (await reopenedRes.json()) as {
+        project: {
+          data: {
+            floors: Array<{
+              walls: unknown[];
+              backgroundImage?: unknown;
+            }>;
+          };
+        };
+      };
+      expect(reopenedJson.project.data.floors[0].walls.length).toBeGreaterThanOrEqual(5);
+      expect(reopenedJson.project.data.floors[0].backgroundImage).toBeUndefined();
+    } finally {
+      if (registeredFloorplanId) {
+        await page.request
+          .delete(
+            `/api/layoutstudio/apartments/apt_kr_seocho_onebailey/floorplans/${encodeURIComponent(registeredFloorplanId)}`
+          )
+          .catch(() => {});
+      }
+    }
   });
 });

@@ -365,6 +365,40 @@ test.describe('Mobile & Tablet Touch UX (< 768px)', () => {
     const wallPropsBox = (await props.boundingBox())!;
     expect(wallPropsBox.y + wallPropsBox.height).toBeLessThanOrEqual(actionBox.y + 1);
   });
+
+  test('renders apartment search, complex detail, and apartment register dialog cleanly at 390px without horizontal overflow', async ({
+    page,
+  }) => {
+    await registerAndEnterSpace(page, 'mob_apt', 390);
+
+    const aptSection = page.locator('section[aria-labelledby="ls-apt-search-heading"]');
+    await expect(aptSection).toBeVisible();
+    await aptSection.getByLabel('우리 집 아파트 이름으로 도면 찾기').fill('래미안 원베일리');
+    const card = aptSection.getByRole('button', { name: /래미안 원베일리/ }).first();
+    await expect(card).toBeVisible();
+    await card.tap();
+
+    const detailPanel = aptSection.getByTestId('apt-detail-panel');
+    await expect(detailPanel.getByRole('button', { name: /도면 사진 → AI 자동 2D\/3D 변환/ })).toBeVisible();
+    await expect(page.evaluate(() => document.documentElement.scrollWidth)).resolves.toBeLessThanOrEqual(390);
+
+    await aptSection.getByRole('button', { name: '우리 아파트가 목록에 없나요?' }).tap();
+    await expect(aptSection.getByLabel('단지명')).toBeVisible();
+    await expect(page.evaluate(() => document.documentElement.scrollWidth)).resolves.toBeLessThanOrEqual(390);
+
+    await detailPanel.getByRole('button', { name: /84㎡/ }).first().tap();
+    await expect(page).toHaveURL(/\/editor\?id=/);
+    await expect(page.getByRole('application').locator('canvas').first()).toBeVisible();
+    await expect(page.evaluate(() => document.documentElement.scrollWidth)).resolves.toBeLessThanOrEqual(390);
+
+    await page.getByRole('button', { name: '아파트 도면 등록', exact: true }).tap();
+    const regDialog = page.getByRole('dialog');
+    await expect(regDialog).toBeVisible();
+    await expect(regDialog.getByText('래미안 원베일리')).toBeVisible();
+    await expect(page.evaluate(() => document.documentElement.scrollWidth)).resolves.toBeLessThanOrEqual(390);
+    await regDialog.getByRole('button', { name: '취소' }).tap();
+    await expect(regDialog).toBeHidden();
+  });
 });
 
 test.describe('Desktop ObjectsPanel Korean presets (>= 768px)', () => {

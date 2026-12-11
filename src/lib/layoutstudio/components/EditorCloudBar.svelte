@@ -21,6 +21,7 @@
     createProjectShareLink,
     publishVectorTemplate,
   } from '$lib/layoutstudio/client/shareAndTemplate';
+  import ApartmentRegisterDialog from './ApartmentRegisterDialog.svelte';
   import AuthModal from './AuthModal.svelte';
   import ConflictDialog from './ConflictDialog.svelte';
 
@@ -28,7 +29,16 @@
   let inviteRequired = $state(false);
   let authChecked = $state(false);
   let authModalOpen = $state(false);
-  let pendingAction = $state<'share' | 'publish' | null>(null);
+  let pendingAction = $state<'share' | 'publish' | 'apartment' | null>(null);
+
+  // Apartment floorplan register dialog state
+  let apartmentDialogOpen = $state(false);
+  let aptPrefill = $state<{
+    aptId: string;
+    aptName: string;
+    areaLabel: string;
+    areaSqm: number | null;
+  }>({ aptId: '', aptName: '', areaLabel: '', areaSqm: null });
 
   // Share dialog state
   let shareDialogOpen = $state(false);
@@ -163,6 +173,28 @@
     }
   }
 
+  function openApartmentDialog() {
+    const project = get(currentProject);
+    if (!project) return;
+    if (!user) {
+      pendingAction = 'apartment';
+      authModalOpen = true;
+      return;
+    }
+
+    const params =
+      typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null;
+    const rawSqm = params?.get('areaSqm')?.trim() ?? '';
+    const parsedSqm = rawSqm ? Number(rawSqm) : NaN;
+    aptPrefill = {
+      aptId: params?.get('aptId')?.trim() ?? '',
+      aptName: params?.get('aptName')?.trim() ?? '',
+      areaLabel: params?.get('areaLabel')?.trim() ?? '',
+      areaSqm: Number.isFinite(parsedSqm) && parsedSqm > 0 ? parsedSqm : null,
+    };
+    apartmentDialogOpen = true;
+  }
+
   function openPublishDialog() {
     const project = get(currentProject);
     if (!project) return;
@@ -239,6 +271,8 @@
       await openShareDialog();
     } else if (action === 'publish') {
       openPublishDialog();
+    } else if (action === 'apartment') {
+      openApartmentDialog();
     }
   }
 
@@ -395,6 +429,13 @@
     </button>
     <button
       type="button"
+      onclick={openApartmentDialog}
+      class="inline-flex items-center gap-1 rounded border border-emerald-400/40 bg-emerald-500/20 px-2.5 py-1 text-[11px] font-semibold text-emerald-100 transition-colors hover:bg-emerald-500/30"
+    >
+      아파트 도면 등록
+    </button>
+    <button
+      type="button"
       onclick={openPublishDialog}
       class="inline-flex items-center gap-1 rounded border border-white/25 bg-white/10 px-2.5 py-1 text-[11px] font-semibold text-white transition-colors hover:bg-white/20"
     >
@@ -422,7 +463,9 @@
     ? '공유 링크를 만들려면 로그인해 주세요.'
     : pendingAction === 'publish'
       ? '공유 템플릿으로 공개하려면 로그인해 주세요.'
-      : null}
+      : pendingAction === 'apartment'
+        ? '아파트 단지 도면으로 등록하려면 로그인해 주세요.'
+        : null}
   onClose={() => {
     authModalOpen = false;
     pendingAction = null;
@@ -441,6 +484,16 @@
   onSaveAsCopy={handleConflictSaveAsCopy}
   onOverwrite={handleConflictOverwrite}
   onClose={() => (conflictDismissed = true)}
+/>
+
+<ApartmentRegisterDialog
+  open={apartmentDialogOpen}
+  project={$currentProject}
+  initialAptId={aptPrefill.aptId}
+  initialAptName={aptPrefill.aptName}
+  initialAreaLabel={aptPrefill.areaLabel}
+  initialAreaSqm={aptPrefill.areaSqm}
+  onClose={() => (apartmentDialogOpen = false)}
 />
 
 {#if shareDialogOpen}

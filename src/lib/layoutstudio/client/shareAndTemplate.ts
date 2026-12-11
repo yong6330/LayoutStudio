@@ -41,7 +41,7 @@ function generateUuid(): string {
   );
 }
 
-async function readErrorMessage(res: Response, fallback: string): Promise<string> {
+export async function readErrorMessage(res: Response, fallback: string): Promise<string> {
   try {
     const payload = (await res.json()) as { error?: unknown };
     if (typeof payload?.error === 'string' && payload.error.trim()) {
@@ -139,6 +139,27 @@ export function stripProjectForTemplateClient(project: Project): Project {
   return clone;
 }
 
+export async function prepareUploadImage(file: File): Promise<{
+  uploadBlob: Blob;
+  uploadName: string;
+}> {
+  if (file.size > MAX_UPLOAD_BYTES) {
+    throw new Error('도면 이미지 용량은 15MB를 초과할 수 없습니다.');
+  }
+  const mime = file.type.toLowerCase();
+  if (DIRECT_UPLOAD_MIMES.has(mime)) {
+    return {
+      uploadBlob: file,
+      uploadName: file.name || 'floorplan.png',
+    };
+  }
+  const uploadBlob = await reencodeImageAsPngBlob(file);
+  return {
+    uploadBlob,
+    uploadName: 'floorplan.png',
+  };
+}
+
 /**
  * 1-click "내 도면 이미지로 시작" flow:
  * - Logged in: creates 1-floor project first -> uploads image with projectId -> attaches upload URL -> saves.
@@ -157,11 +178,7 @@ export async function createProjectWithBackgroundUpload(
   project.id = generateUuid();
 
   if (isAuthenticated) {
-    const mime = file.type.toLowerCase();
-    const uploadBlob = DIRECT_UPLOAD_MIMES.has(mime)
-      ? file
-      : await reencodeImageAsPngBlob(file);
-    const uploadName = DIRECT_UPLOAD_MIMES.has(mime) ? file.name || 'floorplan.png' : 'floorplan.png';
+    const { uploadBlob, uploadName } = await prepareUploadImage(file);
 
     await localStore.save(project);
 
