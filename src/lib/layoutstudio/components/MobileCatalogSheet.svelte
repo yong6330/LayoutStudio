@@ -6,6 +6,7 @@
   import { koreanFurniturePresets, type KoreanFurniturePreset } from '$lib/layoutstudio/koreanFurniturePresets';
   import FurnitureThumbnail from '$lib/components/sidebar/FurnitureThumbnail.svelte';
   import { furnitureCatalog, type FurnitureDef } from '$lib/utils/furnitureCatalog';
+  import { modalDialog, reconcileNativeClose } from '$lib/utils/modalDialog';
   import { searchObjects } from '$lib/utils/objectSearch';
   import { headingsOfFurniture } from '$lib/utils/objectTaxonomy';
 
@@ -71,31 +72,33 @@
     onClose();
   }
 
-  function onKeydown(e: KeyboardEvent) {
-    if (open && e.key === 'Escape') {
+  function handleDialogKeydown(e: KeyboardEvent) {
+    if (e.key === 'Escape') {
       e.preventDefault();
+      e.stopPropagation();
       onClose();
     }
   }
 </script>
 
-<svelte:window onkeydown={onKeydown} />
-
 {#if open}
-  <div class="md:hidden fixed inset-0 z-50 flex flex-col justify-end">
-    <button
-      type="button"
-      aria-label="카탈로그 닫기"
-      onclick={onClose}
-      class="absolute inset-0 bg-black/45"
-    ></button>
-
+  <dialog
+    use:modalDialog
+    aria-label="가구 추가 카탈로그"
+    onclick={(e) => {
+      if (e.target === e.currentTarget) onClose();
+    }}
+    oncancel={(e) => {
+      e.preventDefault();
+      onClose();
+    }}
+    onclose={(e) => reconcileNativeClose(e, false, onClose)}
+    onkeydown={handleDialogKeydown}
+    class="modal-overlay md:hidden fixed inset-0 z-50 bg-black/45 flex flex-col justify-end"
+  >
     <div
       data-testid="mobile-catalog-sheet"
-      role="dialog"
-      aria-modal="true"
-      aria-label="가구 추가 카탈로그"
-      class="relative z-10 flex max-h-[78vh] w-full flex-col overflow-hidden rounded-t-2xl bg-white shadow-2xl pb-[env(safe-area-inset-bottom)]"
+      class="flex max-h-[78vh] w-full flex-col overflow-hidden rounded-t-2xl bg-white shadow-2xl pb-[env(safe-area-inset-bottom)]"
     >
       <div class="flex justify-center pt-2 pb-1">
         <span class="h-1 w-10 rounded-full bg-gray-300" aria-hidden="true"></span>
@@ -240,5 +243,5 @@
         {/if}
       </div>
     </div>
-  </div>
+  </dialog>
 {/if}

@@ -207,6 +207,107 @@ test.describe('Mobile & Tablet Touch UX (< 768px)', () => {
 
     await expect.poll(async () => parseInt((await zoomBadge.textContent())!, 10)).toBeGreaterThan(initialZoom);
   });
+
+  test('supports modal isolation for MobileCatalogSheet, mobile BuildPanel drawer, and Look-mode/non-furniture PropertiesPanel above MobileActionBar', async ({
+    page,
+  }) => {
+    await page.goto('/');
+    await page.getByRole('button', { name: /23㎡ 원룸/ }).tap();
+    await expect(page).toHaveURL(/\/editor\?id=/);
+
+    const actionBar = page.getByTestId('mobile-action-bar');
+    await expect(actionBar).toBeVisible();
+    const actionBox = (await actionBar.boundingBox())!;
+
+    // 1. Touch phones open in Look mode: tools toggle stays hidden, and tapping "편집 사용" enables editing
+    await expect(page.getByTestId('look-edit')).toHaveAttribute('aria-checked', 'true');
+    await expect(actionBar.getByTestId('mobile-tools-toggle')).toHaveCount(0);
+
+    // Inspect a wall in initial Look mode -> PropertiesPanel opens read-only above MobileActionBar
+    await page.getByRole('button', { name: '저장', exact: true }).press('l');
+    const wallGroup = page.locator('[data-element-group="walls"]');
+    await wallGroup.getByRole('button').first().click();
+    await wallGroup.locator('[data-element-row]').first().click();
+    await page.getByRole('button', { name: '요소 목록 닫기' }).tap();
+    const props = page.locator('[data-plan-properties]');
+    await expect(props).toBeVisible();
+    await expect(props.locator('[data-look-note]')).toBeVisible();
+    const lookWallBox = (await props.boundingBox())!;
+    expect(lookWallBox.y + lookWallBox.height).toBeLessThanOrEqual(actionBox.y + 1);
+
+    // Enable editing via LookHint -> BuildPanel drawer trigger appears in MobileActionBar
+    await page.locator('[data-look-hint]').getByRole('button', { name: '편집 사용' }).tap();
+    const toolsToggle = actionBar.getByTestId('mobile-tools-toggle');
+    await expect(toolsToggle).toBeVisible();
+    await toolsToggle.tap();
+    await expect(page.getByRole('button', { name: /벽 그리기/ })).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+    // Tap Wall tool -> drawer closes automatically, then reopen and switch back to Select
+    await page.getByRole('button', { name: /벽 그리기/ }).tap();
+    await expect(page.getByRole('button', { name: /벽 그리기/ })).toBeHidden();
+    await toolsToggle.tap();
+    await expect(page.getByRole('button', { name: /클릭하여 요소 선택/ })).toBeVisible();
+    await page.getByRole('button', { name: /클릭하여 요소 선택/ }).tap();
+    await expect(page.getByRole('button', { name: /벽 그리기/ })).toBeHidden();
+
+    // 2. Place furniture so MobileSelectionBar owns selection, then open MobileCatalogSheet modal
+    await actionBar.getByRole('button', { name: '가구 추가' }).tap();
+    const sheet = page.getByTestId('mobile-catalog-sheet');
+    await expect(sheet).toBeVisible();
+    await sheet.getByRole('button', { name: /퀸 침대/ }).tap();
+
+    const selectionBar = page.getByTestId('mobile-selection-bar');
+    await expect(selectionBar).toBeVisible();
+    await expect(props).toBeHidden();
+
+    // Re-open MobileCatalogSheet and verify native <dialog> modal isolation
+    await actionBar.getByRole('button', { name: '가구 추가' }).tap();
+    const openDialog = page.locator('dialog[open]');
+    await expect(openDialog).toBeVisible();
+    await expect(sheet).toBeVisible();
+
+    // Focus tab inside dialog and verify editor shortcuts behind modal don't fire
+    const allTab = sheet.getByRole('tab', { name: '전체 가구' });
+    await allTab.focus();
+    await page.keyboard.press('/');
+    await page.keyboard.press('?');
+    await page.keyboard.press('l');
+    await expect(page.locator('dialog[open]')).toHaveCount(1);
+
+    // Tab stays trapped inside the open dialog
+    await page.keyboard.press('Tab');
+    const activeInsideDialog = await page.evaluate(() =>
+      Boolean(document.activeElement?.closest('dialog[open]'))
+    );
+    expect(activeInsideDialog).toBe(true);
+
+    // Escape closes only the sheet without clearing selected furniture
+    await page.keyboard.press('Escape');
+    await expect(sheet).toBeHidden();
+    await expect(selectionBar).toBeVisible();
+
+    // 3. Look mode with furniture selected: MobileSelectionBar hides and PropertiesPanel opens read-only above MobileActionBar
+    await page.getByTestId('look-edit').tap();
+    await expect(selectionBar).toBeHidden();
+    await expect(props).toBeVisible();
+    await expect(props.locator('[data-look-note]')).toBeVisible();
+
+    const propsBox = (await props.boundingBox())!;
+    expect(propsBox.y + propsBox.height).toBeLessThanOrEqual(actionBox.y + 1);
+
+    // Switch back to Edit mode: furniture selection is again owned by MobileSelectionBar
+    await page.getByTestId('look-edit').tap();
+    await expect(selectionBar).toBeVisible();
+    await expect(props).toBeHidden();
+
+    // Non-furniture selection (wall) in Edit mode opens PropertiesPanel cleanly above MobileActionBar
+    await page.getByRole('button', { name: '저장', exact: true }).press('l');
+    await wallGroup.locator('[data-element-row]').first().click();
+    await expect(selectionBar).toBeHidden();
+    await expect(props).toBeVisible();
+    const wallPropsBox = (await props.boundingBox())!;
+    expect(wallPropsBox.y + wallPropsBox.height).toBeLessThanOrEqual(actionBox.y + 1);
+  });
 });
 
 test.describe('Desktop ObjectsPanel Korean presets (>= 768px)', () => {

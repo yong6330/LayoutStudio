@@ -9,7 +9,7 @@
   import { replaceState } from '$app/navigation';
   import { page } from '$app/state';
   import { reportLoadingFailure } from '$lib/services/deployment';
-  import { currentProject, activeFloor, calibrationMode, calibrationPoints, viewMode, selectedElementId, selectedRoomId, createDefaultProject, loadProject, elevationWallId, elevationPickMode } from '$lib/stores/project';
+  import { currentProject, activeFloor, calibrationMode, calibrationPoints, viewMode, selectedElementId, selectedRoomId, createDefaultProject, loadProject, selectedTool, placingFurnitureId, placingEntourageId, elevationWallId, elevationPickMode } from '$lib/stores/project';
   import { fetchAuthSession } from '$lib/layoutstudio/client/auth';
   import EditorCloudBar from '$lib/layoutstudio/components/EditorCloudBar.svelte';
   import MobileActionBar from '$lib/layoutstudio/components/MobileActionBar.svelte';
@@ -76,8 +76,15 @@
     showUndoHistory = !showUndoHistory;
   }
 
-  // Mobile (< md): bottom catalog sheet state
+  // Mobile (< md): BuildPanel drawer + bottom catalog sheet state
+  let buildPanelOpen = $state(false);
   let mobileCatalogOpen = $state(false);
+  const mobileSelectionOwns = $derived(mode === '2d' && !$viewOnly && Boolean($selectedElementId && $activeFloor?.furniture.some((item) => item.id === $selectedElementId)));
+  // Close the drawer once the user has picked a tool / item so the canvas is usable
+  selectedTool.subscribe(() => { if (buildPanelOpen) buildPanelOpen = false; });
+  placingFurnitureId.subscribe((id) => { if (id && buildPanelOpen) buildPanelOpen = false; });
+  // A symbol armed while the select tool is already active changes no tool, so it closes the drawer itself.
+  placingEntourageId.subscribe((id) => { if (id && buildPanelOpen) buildPanelOpen = false; });
 
   // iOS capture handoff (?import=CODE → fetch RoomPlan JSON from Firebase Storage inbox)
   let importingCapture = $state(false);
@@ -135,6 +142,7 @@
     mode = m;
     if (m === '3d') {
       // Clear selection when entering 3D — start in view-only mode
+      buildPanelOpen = false;
       mobileCatalogOpen = false;
       selectedElementId.set(null);
       selectedRoomId.set(null);
@@ -286,8 +294,11 @@
     <!-- Keep canvas/viewer controls beneath toolbar menus and project dialogs. -->
     <div class="flex flex-1 overflow-hidden isolate">
       {#if mode === '2d' && !$viewOnly}
-        <!-- Build panel: inline sidebar on md+, hidden below 768px in favor of mobile sheets/bars. -->
-        <div class="hidden md:block h-full">
+        <!-- Build panel: inline sidebar on md+, off-canvas drawer on phones. Look has nothing to build with. -->
+        {#if buildPanelOpen}
+          <div class="md:hidden fixed inset-x-0 {embeddedMode ? 'top-12' : 'top-[5.25rem]'} bottom-0 bg-black/40 z-40" onclick={() => buildPanelOpen = false} aria-hidden="true"></div>
+        {/if}
+        <div class="h-full max-md:fixed max-md:left-0 {embeddedMode ? 'max-md:top-12' : 'max-md:top-[5.25rem]'} max-md:bottom-0 max-md:h-auto max-md:z-50 max-md:shadow-2xl max-md:transition-transform max-md:duration-200 {buildPanelOpen ? 'max-md:visible' : 'max-md:-translate-x-full max-md:invisible'}">
           <BuildPanel />
         </div>
       {/if}
@@ -312,12 +323,12 @@
       {#if showLayers && mode === '2d'}
         <ElementListPanel onClose={() => { showLayers = false; document.querySelector<HTMLElement>('[data-element-list-toggle]')?.focus(); }} />
       {/if}
-      <div class="max-md:hidden md:contents">
+      <div class={mobileSelectionOwns ? 'max-md:hidden md:contents' : 'contents'}>
         <PropertiesPanel is3D={mode === '3d'} />
-        <PropertiesEmpty is3D={mode === '3d'} />
       </div>
+      <PropertiesEmpty is3D={mode === '3d'} />
     </div>
-    <MobileActionBar {mode} onOpenCatalog={() => (mobileCatalogOpen = true)} />
+    <MobileActionBar {mode} {buildPanelOpen} onOpenCatalog={() => { buildPanelOpen = false; mobileCatalogOpen = true; }} onToggleTools={() => { mobileCatalogOpen = false; buildPanelOpen = !buildPanelOpen; }} />
   </div>
 
   <MobileSelectionBar {mode} catalogOpen={mobileCatalogOpen} />
