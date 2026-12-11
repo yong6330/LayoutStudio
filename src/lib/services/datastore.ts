@@ -4,6 +4,7 @@ import { copyName, type CopyKind } from '$lib/utils/defaultNames';
 import { withDatabase, transaction, request, records, readRecord, libraryBackup, notifyLibraryChange, embeddedProjectIds } from './localDatabase';
 import { isEmbedded } from '$lib/embed/session';
 import { requestPersistentStorage } from './storagePersistence';
+import type { ServerDataStore } from '$lib/layoutstudio/client/serverStore';
 export { PROJECTS_STORAGE_KEY, LIBRARY_CHANGE_KEY } from './localDatabase';
 
 export interface DataStore {
@@ -22,9 +23,14 @@ export interface DataStore {
 
 
 export class ProjectConflictError extends Error {
-  constructor() {
-    super('This project changed or was deleted in another tab. Save your version as a copy or download a JSON backup to keep both versions.');
+  readonly serverVersion?: number;
+  readonly serverUpdatedAt?: string | null;
+
+  constructor(serverVersion?: number, serverUpdatedAt?: string | null, message?: string) {
+    super(message ?? 'This project changed or was deleted in another tab. Save your version as a copy or download a JSON backup to keep both versions.');
     this.name = 'ProjectConflictError';
+    this.serverVersion = serverVersion;
+    this.serverUpdatedAt = serverUpdatedAt;
   }
 }
 
@@ -214,4 +220,84 @@ export function createLocalStore(): DataStore {
   };
 }
 
-export const localStore = createLocalStore();
+const indexedDbFallbackStore = createLocalStore();
+let authenticatedState: boolean | null = null;
+let authProbePromise: Promise<boolean> | null = null;
+let authEpoch = 0;
+let serverStoreInstance: ServerDataStore | null = null;
+
+function canProbeSession(): boolean {
+  return (
+    typeof window !== 'undefined' &&
+    typeof window.location?.origin === 'string' &&
+    /^https?:$/.test(window.location.protocol) &&
+    typeof fetch === 'function'
+  );
+}
+
+/** Update the store routing state when a user logs in, logs out, or restores session state. */
+export function setServerStoreAuthenticated(authenticated: boolean | null): void {
+  if (authenticated !== authenticatedState) {
+    serverStoreInstance = null;
+  }
+  authEpoch += 1;
+  authenticatedState = authenticated;
+  authProbePromise = authenticated === null ? null : Promise.resolve(authenticated);
+}
+
+export async function getActiveServerStore(): Promise<ServerDataStore> {
+  if (!serverStoreInstance) {
+    const { createServerStore } = await import('$lib/layoutstudio/client/serverStore');
+    serverStoreInstance = createServerStore();
+  }
+  return serverStoreInstance;
+}
+
+async function resolveActiveStore(): Promise<DataStore> {
+  if (isEmbedded()) return indexedDbFallbackStore;
+  if (authenticatedState === true) return getActiveServerStore();
+  if (authenticatedState === false) return indexedDbFallbackStore;
+  if (!canProbeSession()) return indexedDbFallbackStore;
+
+  if (!authProbePromise) {
+    const epoch = authEpoch;
+    const probe = (async () => {
+      try {
+        const res = await fetch('/api/layoutstudio/auth/me', { credentials: 'same-origin' });
+        if (!res.ok) return false;
+        const body = (await res.json()) as { user?: unknown };
+        const authed = Boolean(body?.user);
+        if (epoch === authEpoch && authenticatedState === null) {
+          authenticatedState = authed;
+        }
+        return authenticatedState ?? authed;
+      } catch {
+        return false;
+      } finally {
+        if (epoch === authEpoch && authenticatedState === null) {
+          authProbePromise = null;
+        }
+      }
+    })();
+    if (epoch === authEpoch) authProbePromise = probe;
+    const authed = await probe;
+    return authed ? getActiveServerStore() : indexedDbFallbackStore;
+  }
+
+  const authed = await authProbePromise;
+  return authed ? getActiveServerStore() : indexedDbFallbackStore;
+}
+
+export const localStore: DataStore = {
+  async has(id) { return (await resolveActiveStore()).has(id); },
+  async assertCurrent(id) { return (await resolveActiveStore()).assertCurrent(id); },
+  async saveCopy(project, kind) { return (await resolveActiveStore()).saveCopy(project, kind); },
+  async save(project) { return (await resolveActiveStore()).save(project); },
+  async load(id) { return (await resolveActiveStore()).load(id); },
+  async list() { return (await resolveActiveStore()).list(); },
+  async delete(id) { return (await resolveActiveStore()).delete(id); },
+  async duplicate(id) { return (await resolveActiveStore()).duplicate(id); },
+  async saveThumbnail(id, dataUrl) { return (await resolveActiveStore()).saveThumbnail(id, dataUrl); },
+  async getThumbnail(id) { return (await resolveActiveStore()).getThumbnail(id); },
+  async getThumbnails() { return (await resolveActiveStore()).getThumbnails(); },
+};

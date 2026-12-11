@@ -6,6 +6,16 @@ import { MAX_FURNITURE_ELEVATION } from './furnitureElevation';
 import { isDoorFrameColor } from './doorStyle';
 import { MAX_STAIR_HEIGHT, MIN_STAIR_HEIGHT } from './stairLevels';
 
+export function isAllowedLayoutstudioUploadUrl(url: string): boolean {
+  return /^\/api\/layoutstudio\/uploads\/[A-Za-z0-9-]+(?:\?share=[A-Za-z0-9_%-]+)?$/.test(url);
+}
+
+function isAllowedBackgroundImageUrl(url: string): boolean {
+  if (url.startsWith('/api/layoutstudio/uploads/')) return isAllowedLayoutstudioUploadUrl(url);
+  if (/^data:/i.test(url)) return /^data:(?:image\/|;)/i.test(url);
+  return /^https?:\/\//i.test(url);
+}
+
 /** Read untrusted native files without mutating their input or the active editor. */
 export function readProject(value: unknown): Project {
   const fail = (path: string, reason: string): never => { throw new Error(`Invalid project: ${path} ${reason}.`); };
@@ -189,7 +199,9 @@ export function readProject(value: unknown): Project {
     });
     if (floor.backgroundImage !== undefined) {
       const bg = record(floor.backgroundImage, `${path}.backgroundImage`), bgPath = `${path}.backgroundImage`;
-      text(bg.dataUrl, `${bgPath}.dataUrl`, true); positioned(bg, bgPath); positive(bg.scale, `${bgPath}.scale`);
+      text(bg.dataUrl, `${bgPath}.dataUrl`, true);
+      if (!isAllowedBackgroundImageUrl(bg.dataUrl)) fail(`${bgPath}.dataUrl`, 'has an unsupported value');
+      positioned(bg, bgPath); positive(bg.scale, `${bgPath}.scale`);
       defaults(bg, { opacity: 0.4, locked: false }); number(bg.opacity, `${bgPath}.opacity`, 0, 1); booleans(bg, ['locked'], bgPath);
     }
   }
