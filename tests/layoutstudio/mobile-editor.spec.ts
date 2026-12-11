@@ -1,0 +1,240 @@
+import { expect, test, type Page } from '@playwright/test';
+
+async function readSavedProjectById(page: Page, projectId: string) {
+  return page.evaluate((id) => {
+    return new Promise<{
+      id: string;
+      floors: Array<{
+        furniture: Array<{
+          id: string;
+          catalogId: string;
+          rotation: number;
+          width?: number;
+          depth?: number;
+          height?: number;
+          position: { x: number; y: number };
+        }>;
+      }>;
+    } | null>((resolve, reject) => {
+      const req = indexedDB.open('openplan3d-local', 1);
+      req.onerror = () => reject(req.error);
+      req.onsuccess = () => {
+        const db = req.result;
+        const tx = db.transaction('projects', 'readonly');
+        const getReq = tx.objectStore('projects').get(id);
+        getReq.onerror = () => {
+          db.close();
+          reject(getReq.error);
+        };
+        getReq.onsuccess = () => {
+          db.close();
+          resolve(getReq.result ? JSON.parse(getReq.result as string) : null);
+        };
+      };
+    });
+  }, projectId);
+}
+
+test.describe('Mobile & Tablet Touch UX (< 768px)', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
+
+  test('renders mobile action bar without horizontal overflow, adds Korean preset at center, edits/rotates 90°/duplicates/deletes/undoes, and toggles 2D/3D', async ({
+    page,
+  }) => {
+    await page.goto('/');
+    await expect(page.evaluate(() => document.documentElement.scrollWidth)).resolves.toBeLessThanOrEqual(390);
+
+    await page.getByRole('button', { name: /84㎡ 4Bay 판상형/ }).tap();
+    await expect(page).toHaveURL(/\/editor\?id=/);
+
+    const canvas2d = page.getByRole('application').locator('canvas').first();
+    await expect(canvas2d).toBeVisible();
+
+    const projectId = new URL(page.url()).searchParams.get('id')!;
+
+    // No horizontal overflow at 390px
+    const scrollWidth2d = await page.evaluate(() => document.documentElement.scrollWidth);
+    expect(scrollWidth2d).toBeLessThanOrEqual(390);
+
+    // Fixed desktop sidebars are hidden below 768px
+    await expect(page.locator('[data-plan-properties]')).toBeHidden();
+    await expect(page.locator('[data-properties-empty]')).toBeHidden();
+    await expect(page.getByRole('button', { name: /벽 그리기/ })).toBeHidden();
+
+    // MobileActionBar is visible with core controls
+    const actionBar = page.getByTestId('mobile-action-bar');
+    await expect(actionBar).toBeVisible();
+    await expect(actionBar.getByRole('button', { name: '가구 추가' })).toBeVisible();
+    await expect(actionBar.getByTestId('mobile-view-toggle')).toBeVisible();
+    await expect(actionBar.getByRole('button', { name: '실행취소' })).toBeVisible();
+    await expect(actionBar.getByTestId('mobile-save-status')).toBeVisible();
+
+    // Capture initial furniture IDs before adding
+    await page.getByRole('button', { name: '저장', exact: true }).tap();
+    await expect
+      .poll(async () => (await readSavedProjectById(page, projectId))?.floors[0]?.furniture.length ?? 0)
+      .toBeGreaterThan(0);
+    const beforeProject = await readSavedProjectById(page, projectId);
+    const beforeIds = new Set(beforeProject!.floors[0].furniture.map((f) => f.id));
+
+    // Tap "가구 추가" -> opens MobileCatalogSheet with Korean presets / All catalog + search
+    await actionBar.getByRole('button', { name: '가구 추가' }).tap();
+    const sheet = page.getByTestId('mobile-catalog-sheet');
+    await expect(sheet).toBeVisible();
+    await expect(sheet.getByRole('tab', { name: '한국 주거 추천' })).toBeVisible();
+    await expect(sheet.getByRole('tab', { name: '전체 가구' })).toBeVisible();
+    await expect(sheet.getByRole('searchbox')).toBeVisible();
+
+    // Verify search & tab switching works
+    await sheet.getByRole('tab', { name: '전체 가구' }).tap();
+    await sheet.getByRole('searchbox').fill('소파');
+    await expect(sheet.getByRole('button', { name: /소파/ }).first()).toBeVisible();
+    await sheet.getByRole('searchbox').fill('');
+    await sheet.getByRole('tab', { name: '한국 주거 추천' }).tap();
+
+    // Tap "퀸 침대" -> places at viewport center in 2D, closes sheet, selects item, shows MobileSelectionBar
+    await sheet.getByRole('button', { name: /퀸 침대/ }).tap();
+    await expect(sheet).toBeHidden();
+
+    const selectionBar = page.getByTestId('mobile-selection-bar');
+    await expect(selectionBar).toBeVisible();
+    await expect(selectionBar).toContainText('퀸 침대');
+    await expect(selectionBar.getByRole('button', { name: /90° 회전/ })).toBeVisible();
+    await expect(selectionBar.getByRole('button', { name: /크기/ })).toContainText('150×200×50');
+    await expect(selectionBar.getByRole('button', { name: '복제' })).toBeVisible();
+    await expect(selectionBar.getByRole('button', { name: '삭제' })).toBeVisible();
+
+    // Verify furniture added in project state
+    await page.getByRole('button', { name: '저장', exact: true }).tap();
+    await expect
+      .poll(async () => (await readSavedProjectById(page, projectId))?.floors[0]?.furniture.length ?? 0)
+      .toBe(beforeIds.size + 1);
+
+    const afterAddProject = await readSavedProjectById(page, projectId);
+    const addedItem = afterAddProject!.floors[0].furniture.find((f) => !beforeIds.has(f.id));
+    expect(addedItem).toBeDefined();
+    expect(addedItem!.catalogId).toBe('bed_queen');
+    expect(addedItem!.width).toBe(150);
+    expect(addedItem!.depth).toBe(200);
+    expect(addedItem!.height).toBe(50);
+    const initialRotation = addedItem!.rotation;
+
+    // Tap "90° 회전" -> rotates item by 90°
+    await expect(selectionBar.getByTestId('mobile-selection-rotation')).toHaveText(`${initialRotation}°`);
+    await selectionBar.getByRole('button', { name: /90° 회전/ }).tap();
+    await expect(selectionBar.getByTestId('mobile-selection-rotation')).toHaveText(
+      `${(initialRotation + 90) % 360}°`
+    );
+    await page.getByRole('button', { name: '저장', exact: true }).tap();
+    await expect
+      .poll(async () => {
+        const proj = await readSavedProjectById(page, projectId);
+        return proj?.floors[0]?.furniture.find((f) => f.id === addedItem!.id)?.rotation;
+      })
+      .toBe((initialRotation + 90) % 360);
+
+    // Tap "크기" -> edit W×D×H inline
+    await selectionBar.getByRole('button', { name: /크기/ }).tap();
+    const widthInput = selectionBar.getByLabel('가로 W (cm)');
+    await widthInput.fill('170');
+    await widthInput.press('Tab');
+    await expect(selectionBar.getByRole('button', { name: /크기/ })).toContainText('170×200×50');
+
+    // Duplicate -> +1 item, then Delete -> -1 item, then Undo -> restores deleted item
+    await selectionBar.getByRole('button', { name: '복제' }).tap();
+    await page.getByRole('button', { name: '저장', exact: true }).tap();
+    await expect
+      .poll(async () => (await readSavedProjectById(page, projectId))?.floors[0]?.furniture.length ?? 0)
+      .toBe(beforeIds.size + 2);
+
+    await selectionBar.getByRole('button', { name: '삭제' }).tap();
+    await expect(selectionBar).toBeHidden();
+    await page.getByRole('button', { name: '저장', exact: true }).tap();
+    await expect
+      .poll(async () => (await readSavedProjectById(page, projectId))?.floors[0]?.furniture.length ?? 0)
+      .toBe(beforeIds.size + 1);
+
+    await actionBar.getByRole('button', { name: '실행취소' }).tap();
+    await expect(selectionBar).toBeVisible();
+    await page.getByRole('button', { name: '저장', exact: true }).tap();
+    await expect
+      .poll(async () => (await readSavedProjectById(page, projectId))?.floors[0]?.furniture.length ?? 0)
+      .toBe(beforeIds.size + 2);
+
+    // Tap "3D" toggle in MobileActionBar -> 3D viewer canvas becomes visible, then tap "2D" to return
+    await actionBar.getByTestId('mobile-view-toggle').tap();
+    const viewer3dCanvas = page.getByRole('region', { name: /3D/ }).locator('canvas').first();
+    await expect(viewer3dCanvas).toBeVisible({ timeout: 30_000 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+
+    await actionBar.getByTestId('mobile-view-toggle').tap();
+    await expect(canvas2d).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  });
+
+  test('supports two-finger pinch zoom on the 2D canvas', async ({ page }) => {
+    await page.goto('/');
+    await page.getByRole('button', { name: /23㎡ 원룸/ }).tap();
+    await expect(page).toHaveURL(/\/editor\?id=/);
+
+    const canvas = page.getByRole('application').locator('canvas').first();
+    await expect(canvas).toBeVisible();
+
+    const zoomBadge = page.getByText(/^\d+%$/).first();
+    const initialZoom = parseInt((await zoomBadge.textContent())!, 10);
+    const box = (await canvas.boundingBox())!;
+    const cx = box.x + box.width / 2;
+    const cy = box.y + box.height / 2;
+
+    const cdp = await page.context().newCDPSession(page);
+    const sendTouch = (type: 'touchStart' | 'touchMove' | 'touchEnd', points: [number, number][]) =>
+      cdp.send('Input.dispatchTouchEvent', {
+        type,
+        touchPoints: points.map(([x, y], id) => ({ x, y, id })),
+      });
+
+    await sendTouch('touchStart', [
+      [cx - 30, cy],
+      [cx + 30, cy],
+    ]);
+    for (let step = 1; step <= 5; step++) {
+      await sendTouch('touchMove', [
+        [cx - 30 - step * 12, cy],
+        [cx + 30 + step * 12, cy],
+      ]);
+    }
+    await sendTouch('touchEnd', []);
+
+    await expect.poll(async () => parseInt((await zoomBadge.textContent())!, 10)).toBeGreaterThan(initialZoom);
+  });
+});
+
+test.describe('Desktop ObjectsPanel Korean presets (>= 768px)', () => {
+  test.use({ viewport: { width: 1440, height: 900 } });
+
+  test('shows 한국 주거 추천 quick section in ObjectsPanel and hides mobile action bar', async ({ page }) => {
+    await page.goto('/');
+    await page.getByRole('button', { name: /23㎡ 원룸/ }).click();
+    await expect(page).toHaveURL(/\/editor\?id=/);
+
+    const projectId = new URL(page.url()).searchParams.get('id')!;
+    await expect(page.getByTestId('mobile-action-bar')).toBeHidden();
+
+    // Open Objects tab in desktop BuildPanel
+    await page.getByRole('button', { name: '개체', exact: true }).click();
+    const koreanSection = page.getByRole('region', { name: '한국 주거 추천' });
+    await expect(koreanSection).toBeVisible();
+
+    await page.getByRole('button', { name: '저장', exact: true }).click();
+    await expect
+      .poll(async () => (await readSavedProjectById(page, projectId))?.floors[0]?.furniture.length ?? 0)
+      .toBeGreaterThan(0);
+    const beforeCount = (await readSavedProjectById(page, projectId))!.floors[0].furniture.length;
+
+    await koreanSection.getByRole('button', { name: /퀸 침대/ }).click();
+    await page.getByRole('button', { name: '저장', exact: true }).click();
+    await expect
+      .poll(async () => (await readSavedProjectById(page, projectId))?.floors[0]?.furniture.length ?? 0)
+      .toBe(beforeCount + 1);
+  });
+});

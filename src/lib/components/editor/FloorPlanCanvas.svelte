@@ -9,6 +9,7 @@
   import { furnitureCaption } from '$lib/i18n/furnitureNames';
   import { multiSelectionBounds } from '$lib/utils/multiSelectionBounds';
   import { onMount, onDestroy, tick } from 'svelte';
+  import { computePinchTransform, type TouchPt } from '$lib/layoutstudio/client/touchGestures';
   import { get } from 'svelte/store';
   import { removeRoom, reorderFurniture } from '$lib/stores/project';
   import { selectionContentBounds } from '$lib/utils/selectionContentBounds';
@@ -3455,7 +3456,7 @@
   // Listeners are registered manually in onMount with { passive: false }
   // because we must preventDefault to stop scrolling and the browser's
   // compatibility mouse events (which would double-fire the handlers).
-  let pinchState: { dist: number; cx: number; cy: number } | null = null;
+  let pinchPrev: [TouchPt, TouchPt] | null = null;
   let singleTouchActive = false;
   let singleTouchOrigin: { clientX: number; clientY: number } | null = null;
   let singleTouchMoved = false;
@@ -3490,34 +3491,29 @@
         singleTouchActive = false;
       }
       const a = e.touches[0], b = e.touches[1];
-      pinchState = {
-        dist: Math.hypot(b.clientX - a.clientX, b.clientY - a.clientY),
-        cx: (a.clientX + b.clientX) / 2,
-        cy: (a.clientY + b.clientY) / 2,
-      };
+      pinchPrev = [{ x: a.clientX, y: a.clientY }, { x: b.clientX, y: b.clientY }];
     }
   }
 
   function onTouchMove(e: TouchEvent) {
     e.preventDefault();
-    if (pinchState && e.touches.length >= 2) {
+    if (pinchPrev && e.touches.length >= 2) {
       const a = e.touches[0], b = e.touches[1];
-      const dist = Math.hypot(b.clientX - a.clientX, b.clientY - a.clientY);
-      const cx = (a.clientX + b.clientX) / 2;
-      const cy = (a.clientY + b.clientY) / 2;
+      const next: [TouchPt, TouchPt] = [{ x: a.clientX, y: a.clientY }, { x: b.clientX, y: b.clientY }];
+      const { scaleRatio, deltaX, deltaY, midpoint } = computePinchTransform(pinchPrev, next);
       const rect = canvas.getBoundingClientRect();
-      const sx = cx - rect.left, sy = cy - rect.top;
+      const sx = midpoint.x - rect.left, sy = midpoint.y - rect.top;
       // Zoom about the pinch midpoint (same math as onWheel)
-      const newZoom = Math.max(minimumZoom, Math.min(10, zoom * (dist / (pinchState.dist || dist))));
+      const newZoom = Math.max(minimumZoom, Math.min(10, zoom * scaleRatio));
       const worldX = (sx - width / 2) / zoom + camX;
       const worldY = (sy - height / 2) / zoom + camY;
       camX = worldX - (sx - width / 2) / newZoom;
       camY = worldY - (sy - height / 2) / newZoom;
       zoom = newZoom;
       // Two-finger pan: camera follows the midpoint
-      camX -= (cx - pinchState.cx) / newZoom;
-      camY -= (cy - pinchState.cy) / newZoom;
-      pinchState = { dist, cx, cy };
+      camX -= deltaX / newZoom;
+      camY -= deltaY / newZoom;
+      pinchPrev = next;
       markDirty();
     } else if (singleTouchActive && e.touches.length === 1) {
       if (singleTouchOrigin && Math.hypot(e.touches[0].clientX - singleTouchOrigin.clientX,
@@ -3529,7 +3525,7 @@
   function onTouchEnd(e: TouchEvent) {
     e.preventDefault();
     if (e.type === 'touchcancel') {
-      pinchState = null;
+      pinchPrev = null;
       lastTapTime = 0;
       if (singleTouchActive) {
         singleTouchActive = false;
@@ -3539,9 +3535,9 @@
       singleTouchOrigin = null;
       return;
     }
-    if (pinchState) {
+    if (pinchPrev) {
       // Leaving pinch: ignore the remaining finger until it lifts too
-      if (e.touches.length < 2) pinchState = null;
+      if (e.touches.length < 2) pinchPrev = null;
       return;
     }
     if (singleTouchActive && e.touches.length === 0) {
@@ -4749,7 +4745,7 @@
     })()}
     {#if el}
       <div
-        class="absolute z-40 flex items-center gap-0.5 bg-white rounded-lg shadow-lg border border-gray-200 px-1 py-0.5"
+        class="{el.type === 'furniture' ? 'max-md:hidden ' : ''}absolute z-40 flex items-center gap-0.5 bg-white rounded-lg shadow-lg border border-gray-200 px-1 py-0.5"
         style="left: {el.pos.x}px; top: {el.pos.y - 44}px; transform: translateX(-50%);"
       >
         <button
@@ -4860,7 +4856,7 @@
   {/if}
 
   <!-- Zoom Controls (bottom-left) -->
-  <div style:bottom={`${zoomControlsBottom}px`} class="absolute left-3 max-md:left-20 z-20 flex items-center gap-1 bg-white rounded-lg shadow-lg border border-gray-200 px-1 py-0.5">
+  <div style:bottom={`${zoomControlsBottom}px`} class="absolute left-3 max-md:left-3 z-20 flex items-center gap-1 bg-white rounded-lg shadow-lg border border-gray-200 px-1 py-0.5">
     <button
       class="w-7 h-7 flex items-center justify-center rounded hover:bg-gray-100 text-gray-600 hover:text-gray-800 font-bold text-lg"
       title={$t('canvasZoom.outHint')}

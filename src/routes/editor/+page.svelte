@@ -9,9 +9,12 @@
   import { replaceState } from '$app/navigation';
   import { page } from '$app/state';
   import { reportLoadingFailure } from '$lib/services/deployment';
-  import { currentProject, activeFloor, calibrationMode, calibrationPoints, viewMode, selectedElementId, selectedRoomId, createDefaultProject, loadProject, selectedTool, placingFurnitureId, placingEntourageId, elevationWallId, elevationPickMode } from '$lib/stores/project';
+  import { currentProject, activeFloor, calibrationMode, calibrationPoints, viewMode, selectedElementId, selectedRoomId, createDefaultProject, loadProject, elevationWallId, elevationPickMode } from '$lib/stores/project';
   import { fetchAuthSession } from '$lib/layoutstudio/client/auth';
   import EditorCloudBar from '$lib/layoutstudio/components/EditorCloudBar.svelte';
+  import MobileActionBar from '$lib/layoutstudio/components/MobileActionBar.svelte';
+  import MobileCatalogSheet from '$lib/layoutstudio/components/MobileCatalogSheet.svelte';
+  import MobileSelectionBar from '$lib/layoutstudio/components/MobileSelectionBar.svelte';
   import { USER_GUIDE_URL } from '$lib/stores/exportNotice';
   import { interchangeProjectName } from '$lib/utils/interchange';
   import { captureProjectName } from '$lib/utils/defaultNames';
@@ -73,13 +76,8 @@
     showUndoHistory = !showUndoHistory;
   }
 
-  // Mobile (< md): BuildPanel becomes an off-canvas drawer toggled by the Tools FAB.
-  let buildPanelOpen = $state(false);
-  // Close the drawer once the user has picked a tool / item so the canvas is usable
-  selectedTool.subscribe(() => { if (buildPanelOpen) buildPanelOpen = false; });
-  placingFurnitureId.subscribe((id) => { if (id && buildPanelOpen) buildPanelOpen = false; });
-  // A symbol armed while the select tool is already active changes no tool, so it closes the drawer itself.
-  placingEntourageId.subscribe((id) => { if (id && buildPanelOpen) buildPanelOpen = false; });
+  // Mobile (< md): bottom catalog sheet state
+  let mobileCatalogOpen = $state(false);
 
   // iOS capture handoff (?import=CODE → fetch RoomPlan JSON from Firebase Storage inbox)
   let importingCapture = $state(false);
@@ -137,6 +135,7 @@
     mode = m;
     if (m === '3d') {
       // Clear selection when entering 3D — start in view-only mode
+      mobileCatalogOpen = false;
       selectedElementId.set(null);
       selectedRoomId.set(null);
       elevationPickMode.set(false);
@@ -287,15 +286,8 @@
     <!-- Keep canvas/viewer controls beneath toolbar menus and project dialogs. -->
     <div class="flex flex-1 overflow-hidden isolate">
       {#if mode === '2d' && !$viewOnly}
-        <!-- Build panel: inline sidebar on md+, off-canvas drawer on phones. Look has nothing to build with. -->
-        {#if buildPanelOpen}
-          <div
-            class="md:hidden fixed inset-x-0 {embeddedMode ? 'top-12' : 'top-[5.25rem]'} bottom-0 bg-black/40 z-40"
-            onclick={() => buildPanelOpen = false}
-            aria-hidden="true"
-          ></div>
-        {/if}
-        <div class="h-full max-md:fixed max-md:left-0 {embeddedMode ? 'max-md:top-12' : 'max-md:top-[5.25rem]'} max-md:bottom-0 max-md:h-auto max-md:z-50 max-md:shadow-2xl max-md:transition-transform max-md:duration-200 {buildPanelOpen ? '' : 'max-md:-translate-x-full'}">
+        <!-- Build panel: inline sidebar on md+, hidden below 768px in favor of mobile sheets/bars. -->
+        <div class="hidden md:block h-full">
           <BuildPanel />
         </div>
       {/if}
@@ -320,23 +312,16 @@
       {#if showLayers && mode === '2d'}
         <ElementListPanel onClose={() => { showLayers = false; document.querySelector<HTMLElement>('[data-element-list-toggle]')?.focus(); }} />
       {/if}
-      <PropertiesPanel is3D={mode === '3d'} />
-      <PropertiesEmpty is3D={mode === '3d'} />
+      <div class="max-md:hidden md:contents">
+        <PropertiesPanel is3D={mode === '3d'} />
+        <PropertiesEmpty is3D={mode === '3d'} />
+      </div>
     </div>
+    <MobileActionBar {mode} onOpenCatalog={() => (mobileCatalogOpen = true)} />
   </div>
 
-  <!-- Tools drawer FAB (mobile only) -->
-  {#if mode === '2d' && !$viewOnly}
-    <button
-      class="md:hidden fixed bottom-4 left-4 w-12 h-12 rounded-full bg-blue-600 text-white shadow-lg active:bg-blue-700 transition-colors z-40 flex items-center justify-center"
-      onclick={() => buildPanelOpen = !buildPanelOpen}
-      title={$t('buildTools.tools')}
-      aria-label={$t('editorPanels.tools')}
-      aria-expanded={buildPanelOpen}
-    >
-      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>
-    </button>
-  {/if}
+  <MobileSelectionBar {mode} catalogOpen={mobileCatalogOpen} />
+  <MobileCatalogSheet open={mobileCatalogOpen} onClose={() => (mobileCatalogOpen = false)} />
 
   <!-- Layers, recent steps and Help are opened from the top bar (or its overflow menu below 1280 px). -->
   <UndoHistoryPanel bind:visible={showUndoHistory} returnFocusTo={historyTrigger} />

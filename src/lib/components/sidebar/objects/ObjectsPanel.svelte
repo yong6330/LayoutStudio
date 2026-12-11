@@ -28,6 +28,8 @@
   import ObjectCard from './ObjectCard.svelte';
   import SymbolTile from './SymbolTile.svelte';
   import SymbolUpload from './SymbolUpload.svelte';
+  import { koreanFurniturePresets, type KoreanFurniturePreset } from '$lib/layoutstudio/koreanFurniturePresets';
+  import { placeFurnitureAtViewCenter } from '$lib/layoutstudio/client/furniturePlacement';
 
   const views: { id: View; label: TranslationKey }[] = [
     { id: 'kind', label: 'objectBrowse.byKind' },
@@ -39,6 +41,18 @@
 
   let panel: HTMLDivElement;
   let searchInput: HTMLInputElement;
+  let showAllKoreanPresets = $state(false);
+  const visibleKoreanPresets = $derived(showAllKoreanPresets ? koreanFurniturePresets : koreanFurniturePresets.slice(0, 6));
+
+  function placeKoreanPreset(preset: KoreanFurniturePreset) {
+    placeFurnitureAtViewCenter({
+      catalogId: preset.catalogId,
+      width: preset.width,
+      depth: preset.depth,
+      height: preset.height,
+      color: preset.color,
+    });
+  }
 
   const catalogById = new Map(furnitureCatalog.map(item => [item.id, item]));
   const known = (ids: string[]) => ids.map(id => catalogById.get(id)).filter((item): item is FurnitureDef => !!item);
@@ -320,6 +334,32 @@
       {/if}
     </div>
   {:else}
+    {#if session.view !== 'mine'}
+      <div class="rounded-xl border border-blue-100 bg-blue-50/50 p-2 space-y-1.5" role="region" aria-label="한국 주거 추천">
+        <div class="flex items-center justify-between gap-1">
+          <span class="text-[11px] font-bold text-slate-700">한국 주거 추천</span>
+          <button
+            type="button"
+            onclick={() => (showAllKoreanPresets = !showAllKoreanPresets)}
+            class="text-[10px] font-medium text-blue-600 hover:underline shrink-0"
+          >{showAllKoreanPresets ? '접기' : `전체 ${koreanFurniturePresets.length}`}</button>
+        </div>
+        <div class="grid grid-cols-2 gap-1.5">
+          {#each visibleKoreanPresets as preset (preset.id)}
+            <button
+              type="button"
+              data-korean-preset={preset.id}
+              title={`${preset.nameKo} (${preset.width}×${preset.depth}×${preset.height}cm)`}
+              onclick={() => placeKoreanPreset(preset)}
+              class="min-w-0 rounded-lg border border-blue-100 bg-white px-2 py-1.5 text-left hover:border-blue-300 hover:bg-blue-50 transition-colors"
+            >
+              <span class="block text-[11px] font-medium text-slate-800 truncate">{preset.icon} {preset.nameKo}</span>
+              <span class="block text-[10px] text-gray-400 truncate tabular-nums">{preset.width}×{preset.depth}cm</span>
+            </button>
+          {/each}
+        </div>
+      </div>
+    {/if}
     <div id="objects-browse" role="tabpanel" aria-labelledby="objects-view-{session.view}" class="space-y-3">
       {#if grouping}
         <div role="group" aria-label={$t(grouping === 'kind' ? 'objectBrowse.filterKind' : 'objectBrowse.filterRoom')} class="flex flex-wrap gap-1">
