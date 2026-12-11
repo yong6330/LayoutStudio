@@ -1,6 +1,7 @@
 import { DatabaseSync } from 'node:sqlite';
 import { mkdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { KOREAN_APARTMENTS_SEED } from '../koreanApartmentsSeed';
 
 let db: DatabaseSync | null = null;
 let activeDir: string | null = null;
@@ -71,7 +72,106 @@ const SCHEMA_SQL = `
     created_at TEXT NOT NULL
   );
   CREATE INDEX IF NOT EXISTS idx_uploads_project ON uploads(project_id);
+
+  CREATE TABLE IF NOT EXISTS apartments (
+    id TEXT PRIMARY KEY,
+    complex_name TEXT NOT NULL,
+    sido TEXT NOT NULL DEFAULT '',
+    sigungu TEXT NOT NULL DEFAULT '',
+    dong TEXT NOT NULL DEFAULT '',
+    road_address TEXT NOT NULL DEFAULT '',
+    households INTEGER,
+    built_year INTEGER,
+    area_types_json TEXT NOT NULL DEFAULT '["59㎡","84㎡"]',
+    source TEXT NOT NULL DEFAULT 'seed',
+    created_by TEXT REFERENCES users(id) ON DELETE SET NULL,
+    created_at TEXT NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS idx_apartments_name ON apartments(complex_name);
+  CREATE INDEX IF NOT EXISTS idx_apartments_sigungu ON apartments(sigungu);
+
+  CREATE VIRTUAL TABLE IF NOT EXISTS apartments_fts USING fts5(
+    complex_name,
+    sido,
+    sigungu,
+    dong,
+    road_address,
+    content='apartments',
+    content_rowid='rowid',
+    tokenize='unicode61'
+  );
+
+  CREATE TRIGGER IF NOT EXISTS apartments_ai AFTER INSERT ON apartments BEGIN
+    INSERT INTO apartments_fts(rowid, complex_name, sido, sigungu, dong, road_address)
+    VALUES (new.rowid, new.complex_name, new.sido, new.sigungu, new.dong, new.road_address);
+  END;
+
+  CREATE TRIGGER IF NOT EXISTS apartments_ad AFTER DELETE ON apartments BEGIN
+    INSERT INTO apartments_fts(apartments_fts, rowid, complex_name, sido, sigungu, dong, road_address)
+    VALUES ('delete', old.rowid, old.complex_name, old.sido, old.sigungu, old.dong, old.road_address);
+  END;
+
+  CREATE TRIGGER IF NOT EXISTS apartments_au AFTER UPDATE ON apartments BEGIN
+    INSERT INTO apartments_fts(apartments_fts, rowid, complex_name, sido, sigungu, dong, road_address)
+    VALUES ('delete', old.rowid, old.complex_name, old.sido, old.sigungu, old.dong, old.road_address);
+    INSERT INTO apartments_fts(rowid, complex_name, sido, sigungu, dong, road_address)
+    VALUES (new.rowid, new.complex_name, new.sido, new.sigungu, new.dong, new.road_address);
+  END;
+
+  CREATE TABLE IF NOT EXISTS apartment_floorplans (
+    id TEXT PRIMARY KEY,
+    apartment_id TEXT NOT NULL REFERENCES apartments(id) ON DELETE CASCADE,
+    owner_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    area_label TEXT NOT NULL,
+    area_sqm REAL NOT NULL,
+    bay_label TEXT NOT NULL DEFAULT '',
+    data_json TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS idx_apartment_floorplans_apt ON apartment_floorplans(apartment_id);
 `;
+
+/** Seed curated Korean apartment complexes into an empty `apartments` table (idempotent). */
+export function seedApartmentsIfEmpty(instance: DatabaseSync): void {
+  const row = instance.prepare('SELECT COUNT(*) AS cnt FROM apartments').get() as { cnt: number } | undefined;
+  if ((row?.cnt ?? 0) > 0) return;
+
+  const now = new Date().toISOString();
+  const stmt = instance.prepare(
+    `INSERT INTO apartments (
+       id, complex_name, sido, sigungu, dong, road_address,
+       households, built_year, area_types_json, source, created_by, created_at
+     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'seed', NULL, ?)
+     ON CONFLICT(id) DO NOTHING`
+  );
+
+  instance.exec('BEGIN IMMEDIATE');
+  try {
+    for (const apt of KOREAN_APARTMENTS_SEED) {
+      stmt.run(
+        apt.id,
+        apt.complexName,
+        apt.sido,
+        apt.sigungu,
+        apt.dong,
+        apt.roadAddress,
+        apt.households,
+        apt.builtYear,
+        JSON.stringify(apt.areaTypes),
+        now
+      );
+    }
+    instance.exec('COMMIT');
+  } catch (err) {
+    try {
+      instance.exec('ROLLBACK');
+    } catch {
+      /* ignore rollback error */
+    }
+    throw err;
+  }
+}
 
 /** Open (or reuse) the singleton SQLite WAL database and ensure data/uploads directories exist. */
 export function getDb(dataDir?: string): DatabaseSync {
@@ -84,6 +184,7 @@ export function getDb(dataDir?: string): DatabaseSync {
   const instance = new DatabaseSync(join(dir, 'layoutstudio.db'));
   try {
     instance.exec(SCHEMA_SQL);
+    seedApartmentsIfEmpty(instance);
   } catch (err) {
     try {
       instance.close();
