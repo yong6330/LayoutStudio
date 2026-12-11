@@ -1,6 +1,8 @@
 import type { Handle } from '@sveltejs/kit/hooks';
 import * as env from '$app/env/public';
 import { frameAncestorsPolicy, parseAllowedOrigins } from '$lib/embed/origins';
+import { getDb } from '$lib/layoutstudio/server/db';
+import { SESSION_COOKIE, getUserBySessionToken } from '$lib/layoutstudio/server/auth';
 
 // Embed mode (docs/embedding-v1.md): who may put the editor in a frame. Read once; the variable is fixed for
 // the life of the server. With it unset no header is added and every response is exactly as before.
@@ -14,6 +16,9 @@ if (allowed.configured && !allowed.origins.length && !allowed.self) {
 const policy = frameAncestorsPolicy(allowed);
 
 export const handle: Handle = async ({ event, resolve }) => {
+  const token = event.cookies.get(SESSION_COOKIE);
+  event.locals.user = token ? getUserBySessionToken(getDb(), token) : null;
+
   const response = await resolve(event);
   if (policy) {
     // A response whose headers cannot be changed (none of ours today) keeps them: never fail a request over this.
