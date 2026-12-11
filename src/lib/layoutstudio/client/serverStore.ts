@@ -157,6 +157,22 @@ export function createServerStore(options?: ServerStoreOptions): ServerDataStore
   const fallbackStorage = createMemoryStorage();
   const versions = new Map<string, number>();
   const uploadedUrls = new Map<string, string>();
+  const projectQueues = new Map<string, Promise<void>>();
+
+  function enqueueProjectWrite<T>(id: string, fn: () => Promise<T>): Promise<T> {
+    const prev = projectQueues.get(id) ?? Promise.resolve();
+    const next = prev.catch(() => {}).then(fn);
+    const tail = next.then(
+      () => {
+        if (projectQueues.get(id) === tail) projectQueues.delete(id);
+      },
+      () => {
+        if (projectQueues.get(id) === tail) projectQueues.delete(id);
+      }
+    );
+    projectQueues.set(id, tail);
+    return next;
+  }
 
   const getFetch = (): typeof fetch =>
     options?.fetchImpl ?? ((...args: Parameters<typeof fetch>) => globalThis.fetch(...args));
@@ -420,11 +436,13 @@ export function createServerStore(options?: ServerStoreOptions): ServerDataStore
     },
 
     async save(project) {
-      await persistProject(project, false);
+      const snapshot = structuredClone(project);
+      await enqueueProjectWrite(snapshot.id, () => persistProject(snapshot, false));
     },
 
     async forceSave(project) {
-      await persistProject(project, true);
+      const snapshot = structuredClone(project);
+      await enqueueProjectWrite(snapshot.id, () => persistProject(snapshot, true));
     },
 
     async saveCopy(project, kind: CopyKind = 'recovered') {
@@ -433,33 +451,35 @@ export function createServerStore(options?: ServerStoreOptions): ServerDataStore
       copy.createdAt = copy.updatedAt = new Date();
       copy.id = generateId();
 
-      // Re-upload any referenced server upload URLs so deleting the original never breaks the copy.
-      for (const floor of copy.floors) {
-        const bgUrl = floor.backgroundImage?.dataUrl;
-        if (bgUrl && bgUrl.startsWith('/api/layoutstudio/uploads/')) {
-          try {
-            const imgRes = await request(bgUrl, { method: 'GET' });
-            if (imgRes.ok) {
-              const blob = await imgRes.blob();
-              if (!versions.has(copy.id)) {
-                await createSkeletonProject(copy, false);
+      await enqueueProjectWrite(copy.id, async () => {
+        // Re-upload any referenced server upload URLs so deleting the original never breaks the copy.
+        for (const floor of copy.floors) {
+          const bgUrl = floor.backgroundImage?.dataUrl;
+          if (bgUrl && bgUrl.startsWith('/api/layoutstudio/uploads/')) {
+            try {
+              const imgRes = await request(bgUrl, { method: 'GET' });
+              if (imgRes.ok) {
+                const blob = await imgRes.blob();
+                if (!versions.has(copy.id)) {
+                  await createSkeletonProject(copy, false);
+                }
+                const form = new FormData();
+                form.append('projectId', copy.id);
+                form.append('file', blob, 'floorplan.png');
+                const upRes = await request('/api/layoutstudio/uploads', { method: 'POST', body: form });
+                if (upRes.ok) {
+                  const uploaded = (await upRes.json()) as { url: string };
+                  if (floor.backgroundImage) floor.backgroundImage.dataUrl = uploaded.url;
+                }
               }
-              const form = new FormData();
-              form.append('projectId', copy.id);
-              form.append('file', blob, 'floorplan.png');
-              const upRes = await request('/api/layoutstudio/uploads', { method: 'POST', body: form });
-              if (upRes.ok) {
-                const uploaded = (await upRes.json()) as { url: string };
-                if (floor.backgroundImage) floor.backgroundImage.dataUrl = uploaded.url;
-              }
+            } catch {
+              /* preserve existing upload URL if fetch/copy fails */
             }
-          } catch {
-            /* preserve existing upload URL if fetch/copy fails */
           }
         }
-      }
 
-      await persistProject(copy, false);
+        await persistProject(copy, false);
+      });
       return copy;
     },
 
@@ -495,18 +515,20 @@ export function createServerStore(options?: ServerStoreOptions): ServerDataStore
     },
 
     async delete(id) {
-      const res = await request(`/api/layoutstudio/projects/${encodeURIComponent(id)}`, {
-        method: 'DELETE',
+      await enqueueProjectWrite(id, async () => {
+        const res = await request(`/api/layoutstudio/projects/${encodeURIComponent(id)}`, {
+          method: 'DELETE',
+        });
+        if (res.status === 404) {
+          throw new ProjectConflictError(0, null);
+        }
+        if (!res.ok) {
+          await throwHttpError(res, '프로젝트를 삭제하지 못했습니다.');
+        }
+        // Retain a non-null baseline (0 if never loaded) so this tab cannot silently recreate a deleted plan.
+        if (!versions.has(id)) versions.set(id, 0);
+        clearRecoveryDraft(id);
       });
-      if (res.status === 404) {
-        throw new ProjectConflictError(0, null);
-      }
-      if (!res.ok) {
-        await throwHttpError(res, '프로젝트를 삭제하지 못했습니다.');
-      }
-      // Retain a non-null baseline (0 if never loaded) so this tab cannot silently recreate a deleted plan.
-      if (!versions.has(id)) versions.set(id, 0);
-      clearRecoveryDraft(id);
     },
 
     async duplicate(id) {

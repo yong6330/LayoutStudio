@@ -225,6 +225,8 @@ let authenticatedState: boolean | null = null;
 let authProbePromise: Promise<boolean> | null = null;
 let authEpoch = 0;
 let serverStoreInstance: ServerDataStore | null = null;
+let serverStorePromise: Promise<ServerDataStore> | null = null;
+let serverStorePromiseEpoch = -1;
 
 function canProbeSession(): boolean {
   return (
@@ -237,20 +239,36 @@ function canProbeSession(): boolean {
 
 /** Update the store routing state when a user logs in, logs out, or restores session state. */
 export function setServerStoreAuthenticated(authenticated: boolean | null): void {
-  if (authenticated !== authenticatedState) {
-    serverStoreInstance = null;
-  }
   authEpoch += 1;
+  serverStoreInstance = null;
+  serverStorePromise = null;
   authenticatedState = authenticated;
   authProbePromise = authenticated === null ? null : Promise.resolve(authenticated);
 }
 
 export async function getActiveServerStore(): Promise<ServerDataStore> {
-  if (!serverStoreInstance) {
-    const { createServerStore } = await import('$lib/layoutstudio/client/serverStore');
-    serverStoreInstance = createServerStore();
+  if (serverStoreInstance) return serverStoreInstance;
+
+  if (!serverStorePromise || serverStorePromiseEpoch !== authEpoch) {
+    const epoch = authEpoch;
+    const pending = import('$lib/layoutstudio/client/serverStore')
+      .then(({ createServerStore }) => {
+        const store = createServerStore();
+        if (epoch === authEpoch) {
+          serverStoreInstance = store;
+        }
+        return store;
+      })
+      .finally(() => {
+        if (serverStorePromise === pending) {
+          serverStorePromise = null;
+        }
+      });
+    serverStorePromiseEpoch = epoch;
+    serverStorePromise = pending;
   }
-  return serverStoreInstance;
+
+  return serverStorePromise;
 }
 
 async function resolveActiveStore(): Promise<DataStore> {

@@ -414,5 +414,173 @@ describe('createServerStore & projectValidation upload URL support', () => {
       await localStore.save(localOnly);
       expect((await localStore.list()).map((item) => item.name)).toEqual(['Embedded Local']);
     });
+
+    it('serializes overlapping save() calls for the same project without false 409 conflicts and recovers after failed queued writes', async () => {
+      const db = getDb(dir);
+      const alice = registerUser(db, { username: 'alice', password: 'password123' }).user;
+      const routeFetch = makeRouteFetch(alice);
+
+      let releaseFirstWrite!: () => void;
+      let startFirstResolve!: () => void;
+      const firstStarted = new Promise<void>((resolve) => {
+        startFirstResolve = resolve;
+      });
+      const firstGate = new Promise<void>((resolve) => {
+        releaseFirstWrite = resolve;
+      });
+
+      const recordedWrites: Array<{ method: string; expectedVersion: number | null | undefined; name: string }> = [];
+      let inFlightWrites = 0;
+      let maxConcurrentWrites = 0;
+      let shouldFailNext = false;
+
+      const gatedFetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const method = (init?.method ?? 'GET').toUpperCase();
+        if (method === 'POST' || method === 'PUT') {
+          inFlightWrites += 1;
+          maxConcurrentWrites = Math.max(maxConcurrentWrites, inFlightWrites);
+          try {
+            if (shouldFailNext) {
+              shouldFailNext = false;
+              throw new TypeError('Transient network error');
+            }
+            const parsed = JSON.parse(init?.body as string) as {
+              expectedVersion?: number | null;
+              name: string;
+            };
+            recordedWrites.push({
+              method,
+              expectedVersion: parsed.expectedVersion,
+              name: parsed.name,
+            });
+            if (recordedWrites.length === 1) {
+              startFirstResolve();
+              await firstGate;
+            }
+            return await routeFetch(input, init);
+          } finally {
+            inFlightWrites -= 1;
+          }
+        }
+        return routeFetch(input, init);
+      });
+
+      const store = createServerStore({
+        fetchImpl: gatedFetch as unknown as typeof fetch,
+        draftStorage: memoryDraftStorage(),
+      });
+
+      const project = roomProject();
+      project.name = 'First Save';
+      const firstSave = store.save(project);
+      await firstStarted;
+
+      // Second save arrives while first save is still in flight
+      project.name = 'Second Save';
+      const secondSave = store.save(project);
+
+      // Give microtasks a tick: second write must still be queued behind the first
+      await Promise.resolve();
+      expect(recordedWrites).toHaveLength(1);
+
+      releaseFirstWrite();
+      await expect(Promise.all([firstSave, secondSave])).resolves.toEqual([undefined, undefined]);
+
+      expect(maxConcurrentWrites).toBe(1);
+      expect(recordedWrites).toEqual([
+        { method: 'POST', expectedVersion: null, name: 'First Save' },
+        { method: 'PUT', expectedVersion: 1, name: 'Second Save' },
+      ]);
+      expect((await store.load(project.id))?.name).toBe('Second Save');
+
+      // Failed queued write must not poison subsequent queued writes
+      shouldFailNext = true;
+      project.name = 'Failed Save';
+      const failedSave = store.save(project);
+      project.name = 'Recovered Save';
+      const recoveredSave = store.save(project);
+
+      await expect(failedSave).rejects.toThrow('Transient network error');
+      await expect(recoveredSave).resolves.toBeUndefined();
+      expect((await store.load(project.id))?.name).toBe('Recovered Save');
+    });
+
+    it('memoizes concurrent getActiveServerStore() calls and prevents stale population when auth toggles off mid-flight', async () => {
+      vi.resetModules();
+
+      let releaseImport!: () => void;
+      const createGate = () =>
+        new Promise<void>((resolve) => {
+          releaseImport = resolve;
+        });
+      let gate = createGate();
+
+      const createServerStoreSpy = vi.fn(() => {
+        const instanceId = createServerStoreSpy.mock.calls.length;
+        return {
+          instanceId,
+          has: vi.fn(async () => false),
+          assertCurrent: vi.fn(async () => {}),
+          saveCopy: vi.fn(async (p) => p),
+          save: vi.fn(async () => {}),
+          load: vi.fn(async () => null),
+          list: vi.fn(async () => [{ id: `s-${instanceId}`, name: `Store ${instanceId}`, updatedAt: '2026-12-11T00:00:00Z' }]),
+          delete: vi.fn(async () => {}),
+          duplicate: vi.fn(async () => null),
+          saveThumbnail: vi.fn(async () => {}),
+          getThumbnail: vi.fn(async () => null),
+          getThumbnails: vi.fn(async () => ({ [`s-${instanceId}`]: 'thumb' })),
+          forceSave: vi.fn(async () => {}),
+          getRecoveryDraft: vi.fn(() => null),
+          clearRecoveryDraft: vi.fn(),
+        };
+      });
+
+      vi.doMock('$lib/layoutstudio/client/serverStore', async () => {
+        await gate;
+        return { createServerStore: createServerStoreSpy };
+      });
+
+      try {
+        const ds = await import('$lib/services/datastore');
+        ds.setServerStoreAuthenticated(true);
+
+        // Concurrent localStore calls while import is pending must share a single ServerDataStore instance
+        const pList = ds.localStore.list();
+        const pThumbs = ds.localStore.getThumbnails();
+        const pStore1 = ds.getActiveServerStore();
+        const pStore2 = ds.getActiveServerStore();
+
+        releaseImport();
+        const [listed, thumbs, s1, s2] = await Promise.all([pList, pThumbs, pStore1, pStore2]);
+        expect(createServerStoreSpy).toHaveBeenCalledTimes(1);
+        expect(s1).toBe(s2);
+        expect(listed[0]?.name).toBe('Store 1');
+        expect(thumbs).toEqual({ 's-1': 'thumb' });
+
+        // Toggling auth off mid-flight prevents the in-flight import from populating serverStoreInstance
+        gate = createGate();
+        ds.setServerStoreAuthenticated(false);
+        ds.setServerStoreAuthenticated(true);
+
+        const midFlight = ds.getActiveServerStore();
+        // Yield so dynamic import starts awaiting gate, then toggle auth off mid-flight
+        await Promise.resolve();
+        ds.setServerStoreAuthenticated(false);
+        releaseImport();
+        const staleStore = await midFlight;
+
+        // Re-authenticating afterward must instantiate a fresh ServerDataStore instead of reusing the stale one
+        gate = Promise.resolve();
+        ds.setServerStoreAuthenticated(true);
+        const freshStore = await ds.getActiveServerStore();
+        expect(createServerStoreSpy).toHaveBeenCalledTimes(3);
+        expect(freshStore).not.toBe(s1);
+        expect(freshStore).not.toBe(staleStore);
+      } finally {
+        vi.doUnmock('$lib/layoutstudio/client/serverStore');
+        vi.resetModules();
+      }
+    });
   });
 });
