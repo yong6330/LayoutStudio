@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { chmodSync, existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Cookies, RequestEvent } from '@sveltejs/kit';
@@ -260,5 +260,58 @@ describe('SQLite DB & Auth', () => {
       secure: false,
       path: '/',
     });
+  });
+
+  it('returns 503 from /api/layoutstudio/health when DATA_DIR is unwritable even after DB is cached', async () => {
+    const okRes = await healthGet({} as Parameters<typeof healthGet>[0]);
+    expect(okRes.status).toBe(200);
+
+    const uploadsDir = join(dir, 'uploads');
+    if (process.getuid?.() !== 0) {
+      chmodSync(uploadsDir, 0o555);
+      try {
+        const roRes = await healthGet({} as Parameters<typeof healthGet>[0]);
+        expect(roRes.status).toBe(503);
+        const roBody = await roRes.json();
+        expect(roBody).toMatchObject({ ok: false, db: 'error' });
+      } finally {
+        chmodSync(uploadsDir, 0o755);
+      }
+    }
+
+    // Also verify missing uploads directory on a cached singleton fails closed with 503
+    rmSync(uploadsDir, { recursive: true, force: true });
+    const missingRes = await healthGet({} as Parameters<typeof healthGet>[0]);
+    expect(missingRes.status).toBe(503);
+    expect(await missingRes.json()).toMatchObject({ ok: false, db: 'error' });
+  });
+
+  it('falls back to event.locals.user = null in hooks.server.ts when DB lookup fails', async () => {
+    closeDb();
+    const fileAsDir = join(dir, 'not-a-directory');
+    writeFileSync(fileAsDir, 'occupied');
+    process.env.DATA_DIR = fileAsDir;
+
+    const hookCookies = createMockCookies({ [SESSION_COOKIE]: 'some-session-token' });
+    const hookLocals = {} as App.Locals;
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    const res = await handle({
+      event: {
+        cookies: hookCookies.cookies,
+        locals: hookLocals,
+        url: new URL('http://127.0.0.1:3000/api/layoutstudio/health'),
+        request: new Request('http://127.0.0.1:3000/api/layoutstudio/health'),
+      } as unknown as RequestEvent,
+      resolve: async (ev) => {
+        expect(ev.locals.user).toBeNull();
+        return await healthGet({} as Parameters<typeof healthGet>[0]);
+      },
+    });
+
+    expect(hookLocals.user).toBeNull();
+    expect(res.status).toBe(503);
+    expect(await res.json()).toMatchObject({ ok: false, db: 'error' });
+    expect(errorSpy).toHaveBeenCalledOnce();
   });
 });

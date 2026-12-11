@@ -17,7 +17,16 @@ const policy = frameAncestorsPolicy(allowed);
 
 export const handle: Handle = async ({ event, resolve }) => {
   const token = event.cookies.get(SESSION_COOKIE);
-  event.locals.user = token ? getUserBySessionToken(getDb(), token) : null;
+  if (token) {
+    try {
+      event.locals.user = getUserBySessionToken(getDb(), token);
+    } catch (err) {
+      console.error('LayoutStudio session lookup failed:', err instanceof Error ? err.message : err);
+      event.locals.user = null;
+    }
+  } else {
+    event.locals.user = null;
+  }
 
   const response = await resolve(event);
   if (policy) {
