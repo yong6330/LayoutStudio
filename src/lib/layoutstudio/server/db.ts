@@ -12,9 +12,9 @@ export function resolveDataDir(dataDir?: string): string {
 }
 
 const SCHEMA_SQL = `
+  PRAGMA busy_timeout = 5000;
   PRAGMA journal_mode = WAL;
   PRAGMA foreign_keys = ON;
-  PRAGMA busy_timeout = 5000;
 
   CREATE TABLE IF NOT EXISTS users (
     id TEXT PRIMARY KEY,
@@ -82,7 +82,16 @@ export function getDb(dataDir?: string): DatabaseSync {
   mkdirSync(join(dir, 'uploads'), { recursive: true });
 
   const instance = new DatabaseSync(join(dir, 'layoutstudio.db'));
-  instance.exec(SCHEMA_SQL);
+  try {
+    instance.exec(SCHEMA_SQL);
+  } catch (err) {
+    try {
+      instance.close();
+    } catch {
+      /* ignore close error */
+    }
+    throw err;
+  }
 
   db = instance;
   activeDir = dir;

@@ -211,7 +211,7 @@
             type="button"
             onclick={() => viewMode.set('2d')}
             class="rounded-full px-3 py-1 text-xs font-semibold transition-colors {mode === '2d'
-              ? 'bg-white text-slate-900'
+              ? 'bg-white text-slate-800'
               : 'text-white/80 hover:text-white'}"
           >
             2D
@@ -220,7 +220,7 @@
             type="button"
             onclick={() => viewMode.set('3d')}
             class="rounded-full px-3 py-1 text-xs font-semibold transition-colors {mode === '3d'
-              ? 'bg-white text-slate-900'
+              ? 'bg-white text-slate-800'
               : 'text-white/80 hover:text-white'}"
           >
             3D

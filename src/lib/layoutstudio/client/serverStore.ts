@@ -233,6 +233,15 @@ export function createServerStore(options?: ServerStoreOptions): ServerDataStore
     uploadedUrls.set(`${projectId}:${dataUrl}`, uploadedUrl);
   }
 
+  function clearCachedUploadUrls(projectId: string): void {
+    const prefix = `${projectId}:`;
+    for (const key of uploadedUrls.keys()) {
+      if (key.startsWith(prefix)) {
+        uploadedUrls.delete(key);
+      }
+    }
+  }
+
   async function uploadImage(projectId: string, dataUrl: string): Promise<string> {
     const cacheKey = `${projectId}:${dataUrl}`;
     const cached = uploadedUrls.get(cacheKey);
@@ -520,6 +529,7 @@ export function createServerStore(options?: ServerStoreOptions): ServerDataStore
           method: 'DELETE',
         });
         if (res.status === 404) {
+          clearCachedUploadUrls(id);
           throw new ProjectConflictError(0, null);
         }
         if (!res.ok) {
@@ -527,6 +537,7 @@ export function createServerStore(options?: ServerStoreOptions): ServerDataStore
         }
         // Retain a non-null baseline (0 if never loaded) so this tab cannot silently recreate a deleted plan.
         if (!versions.has(id)) versions.set(id, 0);
+        clearCachedUploadUrls(id);
         clearRecoveryDraft(id);
       });
     },

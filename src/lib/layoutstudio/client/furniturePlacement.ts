@@ -1,9 +1,12 @@
 import { get } from 'svelte/store';
 import {
+  activeFloor,
   addFurniture,
   beginUndoGroup,
   canvasCamX,
   canvasCamY,
+  elevationPickMode,
+  elevationWallId,
   endUndoGroup,
   placingFurnitureId,
   selectedElementId,
@@ -28,11 +31,19 @@ export interface CenterFurnitureSpec {
  * select it, and record the placement as a single undo step.
  */
 export function placeFurnitureAtViewCenter(spec: CenterFurnitureSpec): string | null {
+  if (!get(activeFloor)) return null;
+
   if (get(viewOnly)) {
     setEditorMode('edit');
   }
   if (get(viewMode) !== '2d') {
     viewMode.set('2d');
+  }
+  if (get(elevationWallId) !== null) {
+    elevationWallId.set(null);
+  }
+  if (get(elevationPickMode)) {
+    elevationPickMode.set(false);
   }
 
   const center = {

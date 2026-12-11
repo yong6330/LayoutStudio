@@ -1,6 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { randomUUID } from 'node:crypto';
 import type { Project } from '$lib/models/types';
+import { readProject } from '$lib/utils/projectValidation';
 import { isValidProjectId } from './projects';
 
 const MAX_TEMPLATE_JSON_BYTES = 16 * 1024 * 1024;
@@ -137,9 +138,17 @@ export function publishSharedTemplate(
   }
 
   const stripped = stripBackgroundImagesForTemplate(input.project);
+  let validated: Project;
+  try {
+    validated = readProject(stripped);
+  } catch (err) {
+    const detail = err instanceof Error ? err.message : '유효하지 않은 도면 데이터';
+    throw new TemplateError(400, `유효한 도면 프로젝트 데이터가 필요합니다. (${detail})`);
+  }
+
   let dataJson: string;
   try {
-    dataJson = JSON.stringify(stripped);
+    dataJson = JSON.stringify(validated);
   } catch {
     throw new TemplateError(400, '템플릿 데이터를 JSON으로 직렬화할 수 없습니다.');
   }

@@ -133,12 +133,16 @@ test.describe('Mobile & Tablet Touch UX (< 768px)', () => {
       })
       .toBe((initialRotation + 90) % 360);
 
-    // Tap "크기" -> edit W×D×H inline
+    // Tap "크기" -> focusing/blurring without editing creates no spurious undo step; editing W×D×H (including decimals) updates size
     await selectionBar.getByRole('button', { name: /크기/ }).tap();
     const widthInput = selectionBar.getByLabel('가로 W (cm)');
-    await widthInput.fill('170');
+    await expect(widthInput).toHaveAttribute('step', 'any');
+    await widthInput.focus();
     await widthInput.press('Tab');
-    await expect(selectionBar.getByRole('button', { name: /크기/ })).toContainText('170×200×50');
+    // Still only the placement step on undo stack: a single Undo removes the placed item instead of undoing a no-op blur
+    await widthInput.fill('170.5');
+    await widthInput.press('Tab');
+    await expect(selectionBar.getByRole('button', { name: /크기/ })).toContainText('171×200×50');
 
     // Duplicate -> +1 item, then Delete -> -1 item, then Undo -> restores deleted item
     await selectionBar.getByRole('button', { name: '복제' }).tap();
@@ -170,6 +174,46 @@ test.describe('Mobile & Tablet Touch UX (< 768px)', () => {
     await actionBar.getByTestId('mobile-view-toggle').tap();
     await expect(canvas2d).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  });
+
+  test('auto-closes MobileCatalogSheet on resize to >= 768px and avoids spurious undo on W/D/H focus+blur', async ({
+    page,
+  }) => {
+    await page.goto('/');
+    await page.getByRole('button', { name: /23㎡ 원룸/ }).tap();
+    await expect(page).toHaveURL(/\/editor\?id=/);
+
+    const actionBar = page.getByTestId('mobile-action-bar');
+    const undoBtn = actionBar.getByRole('button', { name: '실행취소' });
+
+    // Place item (1 undo step), open Size, focus+blur W without changing, then tap Undo once to prove no spurious blur step was pushed
+    await actionBar.getByRole('button', { name: '가구 추가' }).tap();
+    const sheet = page.getByTestId('mobile-catalog-sheet');
+    await expect(sheet).toBeVisible();
+    await sheet.getByRole('button', { name: /퀸 침대/ }).tap();
+    await expect(sheet).toBeHidden();
+
+    const selectionBar = page.getByTestId('mobile-selection-bar');
+    await expect(selectionBar).toBeVisible();
+    await expect(selectionBar).toHaveClass(/bottom-\[calc\(4\.25rem\+env\(safe-area-inset-bottom\)\)\]/);
+    await selectionBar.getByRole('button', { name: /크기/ }).tap();
+    const widthInput = selectionBar.getByLabel('가로 W (cm)');
+    await widthInput.focus();
+    await widthInput.press('Tab');
+
+    // A single Undo must undo the placement itself (no spurious blur undo step)
+    await undoBtn.tap();
+    await expect(selectionBar).toBeHidden();
+    await expect(undoBtn).toBeDisabled();
+
+    // Open MobileCatalogSheet at 390px, then resize to 900px -> sheet closes so editor is never trapped inert
+    await actionBar.getByRole('button', { name: '가구 추가' }).tap();
+    await expect(page.locator('dialog[open]')).toHaveCount(1);
+    await page.setViewportSize({ width: 900, height: 844 });
+    await expect(page.locator('dialog[open]')).toHaveCount(0);
+    await expect(sheet).toBeHidden();
+    await page.getByRole('button', { name: '개체', exact: true }).click();
+    await expect(page.getByRole('region', { name: '한국 주거 추천' })).toBeVisible();
   });
 
   test('supports two-finger pinch zoom on the 2D canvas', async ({ page }) => {

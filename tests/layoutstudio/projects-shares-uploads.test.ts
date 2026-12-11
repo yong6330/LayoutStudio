@@ -10,6 +10,7 @@ import {
   upsertProject,
   deleteProjectForOwner,
   saveThumbnailForOwner,
+  ProjectError,
   VersionConflictError,
 } from '$lib/layoutstudio/server/projects';
 import {
@@ -677,5 +678,82 @@ describe('Projects, Shares, and Secured Uploads', () => {
         )
       ).status
     ).toBe(404);
+  });
+
+  it('enforces UTF-8 byte limit on upsertProject, syncs data.id on POST /projects, and guards __proto__ in share mapping', async () => {
+    const db = getDb(dir);
+    const alice = registerUser(db, { username: 'alice', password: 'password1' }).user;
+
+    // 6M Korean characters = 6M UTF-16 code units (< 16M chars) but 18M UTF-8 bytes (> 16 MiB)
+    const multiByteNote = '가'.repeat(6_000_000);
+    let byteError: unknown;
+    try {
+      upsertProject(db, alice.id, {
+        id: 'p-utf8',
+        name: 'UTF-8 limit',
+        data: { id: 'p-utf8', note: multiByteNote },
+        expectedVersion: null,
+      });
+      expect.unreachable('expected 413 ProjectError for >16 MiB UTF-8 payload');
+    } catch (err) {
+      byteError = err;
+    }
+    expect(byteError).toBeInstanceOf(ProjectError);
+    expect((byteError as ProjectError).status).toBe(413);
+
+    // POST /projects syncs data.id when empty or mismatched
+    const emptyIdPost = await projectsPost(
+      routeEvent<Parameters<typeof projectsPost>[0]>({
+        user: alice,
+        request: new Request('http://127.0.0.1:3000/api/layoutstudio/projects', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            id: 'explicit-id',
+            name: 'Sync Empty ID',
+            data: { id: '', name: 'Sync Empty ID' },
+          }),
+        }),
+      })
+    );
+    expect(emptyIdPost.status).toBe(201);
+    const explicitStored = getProjectForOwner(db, alice.id, 'explicit-id');
+    expect(explicitStored).not.toBeNull();
+    expect((explicitStored!.data as { id: string }).id).toBe('explicit-id');
+
+    const mismatchedIdPost = await projectsPost(
+      routeEvent<Parameters<typeof projectsPost>[0]>({
+        user: alice,
+        request: new Request('http://127.0.0.1:3000/api/layoutstudio/projects', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            name: 'Auto UUID Sync',
+            data: { id: 'wrong-id', name: 'Auto UUID Sync' },
+          }),
+        }),
+      })
+    );
+    expect(mismatchedIdPost.status).toBe(201);
+    const createdBody = (await mismatchedIdPost.json()) as { id: string };
+    expect(createdBody.id).not.toBe('wrong-id');
+    const mismatchedStored = getProjectForOwner(db, alice.id, createdBody.id);
+    expect(mismatchedStored).not.toBeNull();
+    expect((mismatchedStored!.data as { id: string }).id).toBe(createdBody.id);
+
+    // __proto__ keys inside stored project JSON must not pollute or break mapUploadUrls
+    const protoPayload = JSON.parse('{"id":"p-proto","__proto__":{"polluted":true},"floors":[]}');
+    upsertProject(db, alice.id, {
+      id: 'p-proto',
+      name: 'Proto Guard',
+      data: protoPayload,
+      expectedVersion: null,
+    });
+    const { token } = createShareLink(db, alice.id, 'p-proto');
+    const shared = getSharedProject(db, token);
+    expect(shared).not.toBeNull();
+    expect(Object.getPrototypeOf(shared!.data)).toBe(Object.prototype);
+    expect((shared!.data as Record<string, unknown>).polluted).toBeUndefined();
+    expect(({} as Record<string, unknown>).polluted).toBeUndefined();
   });
 });

@@ -11,6 +11,9 @@
 	},
 	"type": "module",
 	"main": "build/index.js",
+	"engines": {
+		"node": ">=24"
+	},
 	"scripts": {
 		"dev": "vite dev",
 		"build": "vite build",

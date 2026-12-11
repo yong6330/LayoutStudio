@@ -389,6 +389,14 @@ describe('createServerStore & projectValidation upload URL support', () => {
 
       await store.delete(p.id);
       expect(await store.has(p.id)).toBe(false);
+
+      // Purging cached upload URLs on delete ensures a subsequent forceSave re-uploads instead of referencing deleted uploads
+      await store.forceSave(p);
+      const recreated = await store.load(p.id);
+      expect(recreated).not.toBeNull();
+      const recreatedUrl = recreated!.floors[0].backgroundImage?.dataUrl;
+      expect(recreatedUrl).toMatch(/^\/api\/layoutstudio\/uploads\/[0-9a-f-]+$/);
+      expect(recreatedUrl).not.toBe(reloaded!.floors[0].backgroundImage?.dataUrl);
     });
 
     it('routes localStore to server when authenticated and falls back to IndexedDB when unauthenticated or embedded', async () => {

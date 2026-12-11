@@ -35,7 +35,7 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 
   const dataObj = body.data as Record<string, unknown>;
   const id = typeof body.id === 'string' ? body.id : randomUUID();
-  const data = dataObj.id === undefined ? { ...dataObj, id } : dataObj;
+  const data = dataObj.id === id ? dataObj : { ...dataObj, id };
   const name =
     typeof body.name === 'string'
       ? body.name

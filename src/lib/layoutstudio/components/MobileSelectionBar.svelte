@@ -80,19 +80,30 @@
     selectedElementId.set(null);
   }
 
+  function displayDimension(cm: number): number {
+    return Math.round(cm * 1000) / 1000;
+  }
+
   function updateDimension(axis: 'width' | 'depth' | 'height', event: Event) {
-    if (!selectedFurniture || selectedFurniture.locked) return;
+    if (!selectedFurniture || selectedFurniture.locked || !size) return;
     const input = event.currentTarget as HTMLInputElement;
     const parsed = input.valueAsNumber;
     if (!input.value.trim() || !input.validity.valid || !Number.isFinite(parsed) || parsed < 1) {
-      if (event.type === 'blur' && size) {
-        input.value = String(Math.round(size[axis]));
+      if (event.type === 'blur') {
+        input.value = String(displayDimension(size[axis]));
       }
+      return;
+    }
+    if (parsed === displayDimension(size[axis])) {
       return;
     }
     const scaleAxis = axis === 'width' ? 'x' : axis === 'depth' ? 'y' : 'z';
     const scaleFactor = Math.abs(selectedFurniture.scale?.[scaleAxis] ?? 1) || 1;
-    updateFurniture(selectedFurniture.id, { [axis]: parsed / scaleFactor });
+    const nextStored = parsed / scaleFactor;
+    if (nextStored === selectedFurniture[axis]) {
+      return;
+    }
+    updateFurniture(selectedFurniture.id, { [axis]: nextStored });
   }
 </script>
 
@@ -101,7 +112,7 @@
     data-testid="mobile-selection-bar"
     role="region"
     aria-label="선택된 가구 편집"
-    class="md:hidden fixed bottom-[4.25rem] left-1/2 -translate-x-1/2 w-[calc(100vw-1rem)] max-w-md z-40 rounded-2xl border border-gray-200 bg-white/95 backdrop-blur p-2.5 shadow-xl space-y-2"
+    class="md:hidden fixed bottom-[calc(4.25rem+env(safe-area-inset-bottom))] left-1/2 -translate-x-1/2 w-[calc(100vw-1rem)] max-w-md z-40 rounded-2xl border border-gray-200 bg-white/95 backdrop-blur p-2.5 shadow-xl space-y-2"
   >
     <div class="flex items-center justify-between gap-2 px-1">
       <div class="flex items-center gap-2 min-w-0">
@@ -177,9 +188,9 @@
           <input
             type="number"
             min="1"
-            step="1"
+            step="any"
             disabled={!!selectedFurniture.locked}
-            value={Math.round(size.width)}
+            value={displayDimension(size.width)}
             oninput={(e) => updateDimension('width', e)}
             onblur={(e) => updateDimension('width', e)}
             class="mt-0.5 w-full rounded-lg border border-gray-200 px-2 py-1 text-xs text-slate-800"
@@ -190,9 +201,9 @@
           <input
             type="number"
             min="1"
-            step="1"
+            step="any"
             disabled={!!selectedFurniture.locked}
-            value={Math.round(size.depth)}
+            value={displayDimension(size.depth)}
             oninput={(e) => updateDimension('depth', e)}
             onblur={(e) => updateDimension('depth', e)}
             class="mt-0.5 w-full rounded-lg border border-gray-200 px-2 py-1 text-xs text-slate-800"
@@ -203,9 +214,9 @@
           <input
             type="number"
             min="1"
-            step="1"
+            step="any"
             disabled={!!selectedFurniture.locked}
-            value={Math.round(size.height)}
+            value={displayDimension(size.height)}
             oninput={(e) => updateDimension('height', e)}
             onblur={(e) => updateDimension('height', e)}
             class="mt-0.5 w-full rounded-lg border border-gray-200 px-2 py-1 text-xs text-slate-800"

@@ -314,4 +314,34 @@ describe('SQLite DB & Auth', () => {
     expect(await res.json()).toMatchObject({ ok: false, db: 'error' });
     expect(errorSpy).toHaveBeenCalledOnce();
   });
+
+  it('always clears session cookie in logout even when DB revocation fails, and closes DB handle if schema init fails', async () => {
+    closeDb();
+    const fileAsDir = join(dir, 'not-a-directory');
+    writeFileSync(fileAsDir, 'occupied');
+    process.env.DATA_DIR = fileAsDir;
+
+    const logoutCookies = createMockCookies({ [SESSION_COOKIE]: 'stale-session-token' });
+    await expect(
+      logoutPost({
+        request: new Request('https://layout.onestudio.kr/api/layoutstudio/auth/logout', { method: 'POST' }),
+        url: new URL('https://layout.onestudio.kr/api/layoutstudio/auth/logout'),
+        cookies: logoutCookies.cookies,
+      } as Parameters<typeof logoutPost>[0])
+    ).rejects.toThrow();
+    expect(logoutCookies.ops[SESSION_COOKIE]).toMatchObject({
+      deleted: true,
+      options: { path: '/', httpOnly: true, sameSite: 'lax', secure: true },
+    });
+
+    // Corrupt SQLite file causes SCHEMA_SQL exec to fail; instance must close cleanly without poisoning singleton
+    const corruptDir = join(dir, 'corrupt-db-dir');
+    const validDir = join(dir, 'valid-db-dir');
+    const { mkdirSync } = await import('node:fs');
+    mkdirSync(corruptDir, { recursive: true });
+    writeFileSync(join(corruptDir, 'layoutstudio.db'), 'not a valid sqlite file');
+    expect(() => getDb(corruptDir)).toThrow();
+    expect(() => getDb(validDir)).not.toThrow();
+    expect(getDb(validDir).prepare('PRAGMA busy_timeout').get()).toEqual({ timeout: 5000 });
+  });
 });

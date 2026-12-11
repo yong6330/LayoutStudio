@@ -146,9 +146,9 @@ powershell -ExecutionPolicy Bypass -File D:\LayoutStudio\deploy\windows\update.p
 
 수행 순서:
 1. `git fetch origin` + `git pull --ff-only origin main`
-2. `npm ci` + `NODE_ENV=production npm run build`
-3. `LayoutStudioServer` 태스크 중지 및 재시작
-4. `http://127.0.0.1:3000/api/layoutstudio/health` 검증
+2. 기존 `LayoutStudioServer` 태스크 및 `node.exe` 프로세스 중지 (파일 잠금 방지)
+3. `npm ci` + `NODE_ENV=production npm run build`
+4. `LayoutStudioServer` 태스크 시작 및 `http://127.0.0.1:3000/api/layoutstudio/health` 검증
 
 ---
 

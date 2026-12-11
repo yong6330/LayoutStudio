@@ -108,6 +108,7 @@ html.dark .bg-gradient-to-r.from-slate-800.to-slate-700 {
 }
 
 /* Backdrop blur panels */
+html.dark .bg-white\/95 { background-color: rgba(31, 41, 55, 0.95) !important; }
 html.dark .bg-white\/90 { background-color: rgba(31, 41, 55, 0.9) !important; }
 html.dark .bg-white\/80 { background-color: rgba(31, 41, 55, 0.8) !important; }
 html.dark .backdrop-blur { backdrop-filter: blur(8px); }

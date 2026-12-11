@@ -12,9 +12,12 @@ const NO_STORE = { 'Cache-Control': 'no-store' };
 
 export const POST: RequestHandler = async ({ request, url, cookies }) => {
   const token = cookies.get(SESSION_COOKIE);
-  if (token) {
-    revokeSession(getDb(), token);
+  try {
+    if (token) {
+      revokeSession(getDb(), token);
+    }
+  } finally {
+    clearSessionCookie(cookies, isHttpsRequest(url, request));
   }
-  clearSessionCookie(cookies, isHttpsRequest(url, request));
   return json({ ok: true }, { status: 200, headers: NO_STORE });
 };

@@ -79,6 +79,22 @@
       onClose();
     }
   }
+
+  $effect(() => {
+    if (!open || typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+    const mq = window.matchMedia('(min-width: 768px)');
+    if (mq.matches) {
+      onClose();
+      return;
+    }
+    const handleChange = (event: MediaQueryListEvent) => {
+      if (event.matches) onClose();
+    };
+    mq.addEventListener('change', handleChange);
+    return () => {
+      mq.removeEventListener('change', handleChange);
+    };
+  });
 </script>
 
 {#if open}

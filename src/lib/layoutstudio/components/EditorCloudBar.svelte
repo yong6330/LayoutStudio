@@ -244,6 +244,7 @@
   async function handleLogout() {
     await logoutAccount();
     user = null;
+    recoveryDraft = null;
   }
 
   async function handleConflictLoadLatest() {

@@ -221,7 +221,7 @@ export function upsertProject(
   } catch {
     throw new ProjectError(400, '프로젝트 데이터를 JSON으로 직렬화할 수 없습니다.');
   }
-  if (dataJson.length > MAX_PROJECT_JSON_BYTES) {
+  if (Buffer.byteLength(dataJson, 'utf8') > MAX_PROJECT_JSON_BYTES) {
     throw new ProjectError(413, '프로젝트 데이터 크기가 허용 한도를 초과했습니다.');
   }
 

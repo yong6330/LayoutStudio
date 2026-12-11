@@ -85,6 +85,7 @@ function Stop-LayoutStudioProcess {
   foreach ($proc in $procs) {
     Write-Host "Stopping existing LayoutStudio node.exe (PID $($proc.ProcessId))..."
     Stop-Process -Id $proc.ProcessId -Force -ErrorAction SilentlyContinue
+    Wait-Process -Id $proc.ProcessId -Timeout 10 -ErrorAction SilentlyContinue
   }
 }
 
@@ -145,6 +146,28 @@ New-Item -ItemType Directory -Path $dataDir -Force | Out-Null
 New-Item -ItemType Directory -Path (Join-Path $dataDir "uploads") -Force | Out-Null
 New-Item -ItemType Directory -Path (Join-Path $AppDir "backups") -Force | Out-Null
 
+if (-not $SkipTaskRegistration -and -not (Test-IsAdministrator)) {
+  throw "Administrator PowerShell is required to register Windows Scheduled Tasks (or pass -SkipTaskRegistration)."
+}
+
+$entryPath = Join-Path $AppDir "build\index.js"
+if (-not $SkipTaskRegistration) {
+  $existingTask = Get-ScheduledTask -TaskName $TaskName -ErrorAction SilentlyContinue
+  if ($existingTask -and $existingTask.State -eq "Running") {
+    Write-Host "Stopping existing Scheduled Task: $TaskName"
+    Stop-ScheduledTask -TaskName $TaskName
+    $stopDeadline = (Get-Date).AddSeconds(15)
+    while ((Get-Date) -lt $stopDeadline) {
+      $state = (Get-ScheduledTask -TaskName $TaskName).State
+      if ($state -ne "Running") {
+        break
+      }
+      Start-Sleep -Milliseconds 300
+    }
+  }
+}
+Stop-LayoutStudioProcess -EntryPath $entryPath
+
 # Keep NODE_ENV unset during npm ci so devDependencies (vite, adapter-node) are installed,
 # then enforce NODE_ENV=production for vite build.
 $prevNodeEnv = $env:NODE_ENV
@@ -169,13 +192,8 @@ if ($SkipTaskRegistration) {
   exit 0
 }
 
-if (-not (Test-IsAdministrator)) {
-  throw "Administrator PowerShell is required to register Windows Scheduled Tasks (or pass -SkipTaskRegistration)."
-}
-
 $runScript = Join-Path $AppDir "deploy\windows\run-server.ps1"
 $backupScript = Join-Path $AppDir "deploy\windows\backup-sqlite.ps1"
-$entryPath = Join-Path $AppDir "build\index.js"
 
 $serverAction = New-ScheduledTaskAction `
   -Execute "powershell.exe" `

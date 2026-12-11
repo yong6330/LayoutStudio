@@ -6,6 +6,7 @@ import type { Project } from '$lib/models/types';
 import { getDb, closeDb } from '$lib/layoutstudio/server/db';
 import { registerUser, type AuthUser } from '$lib/layoutstudio/server/auth';
 import {
+  TemplateError,
   stripBackgroundImagesForTemplate,
   publishSharedTemplate,
   listSharedTemplates,
@@ -298,6 +299,8 @@ describe('Vector-Only Shared Templates', () => {
       { name: '  ', project: makeMultiFloorProjectWithImages() },
       { name: '음수 면적', areaSqm: -10, project: makeMultiFloorProjectWithImages() },
       { name: '빈 층', project: { id: 'p', name: 'x', floors: [] } },
+      { name: '잘못된 층 구조', project: { id: 'p-bad', name: 'bad', floors: [{ bad: true }] } },
+      { name: '필수 필드 누락', project: { floors: [{ bad: true }] } },
     ]) {
       const badRes = await templatesPost(
         routeEvent<Parameters<typeof templatesPost>[0]>({
@@ -310,6 +313,23 @@ describe('Vector-Only Shared Templates', () => {
         })
       );
       expect(badRes.status).toBe(400);
+    }
+
+    expect(() =>
+      publishSharedTemplate(db, alice.id, {
+        name: '직접 호출 검증',
+        project: { id: 'p-bad', name: 'bad', floors: [{ bad: true }] } as unknown as Project,
+      })
+    ).toThrowError(TemplateError);
+    try {
+      publishSharedTemplate(db, alice.id, {
+        name: '직접 호출 검증',
+        project: { id: 'p-bad', name: 'bad', floors: [{ bad: true }] } as unknown as Project,
+      });
+      expect.unreachable('expected TemplateError(400)');
+    } catch (err) {
+      expect(err).toBeInstanceOf(TemplateError);
+      expect((err as TemplateError).status).toBe(400);
     }
 
     // 2. Authenticated POST -> 201 and strips backgroundImage/customEntourage/photos

@@ -81,6 +81,7 @@ function Stop-LayoutStudioProcess {
   foreach ($proc in $procs) {
     Write-Host "Stopping remaining LayoutStudio node.exe (PID $($proc.ProcessId))..."
     Stop-Process -Id $proc.ProcessId -Force -ErrorAction SilentlyContinue
+    Wait-Process -Id $proc.ProcessId -Timeout 10 -ErrorAction SilentlyContinue
   }
 }
 
@@ -98,6 +99,25 @@ Set-Location -LiteralPath $AppDir
 Write-Host "Pulling origin/$Branch..."
 Invoke-CheckedCommand -FilePath "git" -Arguments @("fetch", "origin") -Description "git fetch origin"
 Invoke-CheckedCommand -FilePath "git" -Arguments @("pull", "--ff-only", "origin", $Branch) -Description "git pull origin $Branch"
+
+$entryPath = Join-Path $AppDir "build\index.js"
+if (-not $SkipTaskRestart) {
+  $task = Get-ScheduledTask -TaskName $TaskName -ErrorAction Stop
+  if ($task.State -eq "Running") {
+    Write-Host "Stopping Scheduled Task: $TaskName"
+    Stop-ScheduledTask -TaskName $TaskName
+    $stopDeadline = (Get-Date).AddSeconds(15)
+    while ((Get-Date) -lt $stopDeadline) {
+      $state = (Get-ScheduledTask -TaskName $TaskName).State
+      if ($state -ne "Running") {
+        break
+      }
+      Start-Sleep -Milliseconds 300
+    }
+  }
+}
+# Stop any running server process before npm ci/build so Windows does not hold EPERM/EBUSY locks on node_modules or build/.
+Stop-LayoutStudioProcess -EntryPath $entryPath
 
 $prevNodeEnv = $env:NODE_ENV
 try {
@@ -120,22 +140,6 @@ if ($SkipTaskRestart) {
   Write-Host "SkipTaskRestart set: build finished without restarting Scheduled Task."
   exit 0
 }
-
-$entryPath = Join-Path $AppDir "build\index.js"
-$task = Get-ScheduledTask -TaskName $TaskName -ErrorAction Stop
-if ($task.State -eq "Running") {
-  Write-Host "Stopping Scheduled Task: $TaskName"
-  Stop-ScheduledTask -TaskName $TaskName
-  $stopDeadline = (Get-Date).AddSeconds(15)
-  while ((Get-Date) -lt $stopDeadline) {
-    $state = (Get-ScheduledTask -TaskName $TaskName).State
-    if ($state -ne "Running") {
-      break
-    }
-    Start-Sleep -Milliseconds 300
-  }
-}
-Stop-LayoutStudioProcess -EntryPath $entryPath
 
 Write-Host "Starting Scheduled Task: $TaskName"
 Start-ScheduledTask -TaskName $TaskName

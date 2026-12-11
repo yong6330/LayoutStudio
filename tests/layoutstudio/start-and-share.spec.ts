@@ -103,8 +103,10 @@ test.describe('LayoutStudio start screen, auth, share clone, and about flow', ()
       await expect(guestPage.getByText(/읽기 전용/)).toBeVisible();
       await expect(guestPage.getByRole('application').locator('canvas').first()).toBeVisible();
       await guestPage.getByRole('button', { name: '3D', exact: true }).click();
+      await expect(guestPage.getByRole('button', { name: '3D', exact: true })).toHaveClass(/text-slate-800/);
       await expect(guestPage.locator('canvas').first()).toBeVisible();
       await guestPage.getByRole('button', { name: '2D', exact: true }).click();
+      await expect(guestPage.getByRole('button', { name: '2D', exact: true })).toHaveClass(/text-slate-800/);
       await expect(guestPage.getByRole('application').locator('canvas').first()).toBeVisible();
       const cloneButton = guestPage.getByRole('button', { name: /내 프로젝트로 복제하기/ });
       await expect(cloneButton).toBeVisible();
@@ -113,6 +115,7 @@ test.describe('LayoutStudio start screen, auth, share clone, and about flow', ()
       await cloneButton.click();
       const guestAuthDialog = guestPage.getByRole('dialog');
       await expect(guestAuthDialog).toBeVisible();
+      await expect(guestAuthDialog.getByText(/내 프로젝트로 복제하려면 로그인/)).toHaveClass(/text-blue-700/);
       await guestAuthDialog.getByRole('button', { name: '회원가입', exact: true }).click();
       await guestAuthDialog.getByLabel('닉네임').fill(clonerName);
       await guestAuthDialog.getByLabel('비밀번호').fill('password123');
