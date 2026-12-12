@@ -589,5 +589,37 @@ describe('Korean Apartment Search & Vector Floorplans', () => {
       sigungu: '원주시',
       source: 'public_csv',
     });
+
+    // Also verify Korea Real Estate Board (한국부동산원) columns & --only-apartments filter
+    closeDb();
+    const rebCsvPath = join(dir, 'sample-reb.csv');
+    writeFileSync(
+      rebCsvPath,
+      [
+        '단지고유번호,필지고유번호,주소,단지명_공시가격,단지명_건축물대장,단지명_도로명주소,단지종류,동수,세대수,사용승인일,도로명주소',
+        '11110100000004,11110101,서울특별시 종로구 청운동 56-45,청운현대,,청운현대(아),1,3,60,2000-10-02,자하문로33길 43',
+        '11110200000002,11110102,서울특별시 종로구 청운동 3,인텔빌라,인텔빌라,인텔빌라,2,2,18,1990-11-27,자하문로36길 16-11',
+      ].join('\n'),
+      'utf8'
+    );
+    const rebOut = execFileSync(
+      process.execPath,
+      [scriptPath, rebCsvPath, '--data-dir', csvDir, '--only-apartments'],
+      { encoding: 'utf8' }
+    );
+    expect(rebOut).toContain('Imported 1 apartments (skipped 1');
+    const db3 = getDb(csvDir);
+    const rebHits = searchApartments(db3, { query: '청운현대' });
+    expect(rebHits).toHaveLength(1);
+    expect(rebHits[0]).toMatchObject({
+      id: 'apt_csv_11110100000004',
+      sido: '서울특별시',
+      sigungu: '종로구',
+      dong: '청운동',
+      roadAddress: '서울특별시 종로구 자하문로33길 43',
+      households: 60,
+      builtYear: 2000,
+    });
+    expect(searchApartments(db3, { query: '인텔빌라' })).toHaveLength(0);
   });
 });

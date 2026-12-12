@@ -78,12 +78,27 @@ const SCHEMA_SQL = `
 `;
 
 const HEADER_ALIASES = {
-  code: ['단지코드', '공동주택코드', '고유번호', 'kaptcode', 'id'],
-  complexName: ['단지명', '공동주택명', '아파트명', '단지명칭', '건물명', 'kaptname', 'complex_name'],
+  code: ['단지고유번호', '단지코드', '공동주택코드', '고유번호', 'kaptcode', 'id'],
+  complexName: [
+    '단지명',
+    '공동주택명',
+    '아파트명',
+    '단지명칭',
+    '단지명_공시가격',
+    '단지명_건축물대장',
+    '단지명_도로명주소',
+    '건물명',
+    'kaptname',
+    'complex_name',
+  ],
+  complexNameAlt1: ['단지명_건축물대장'],
+  complexNameAlt2: ['단지명_도로명주소'],
+  kind: ['단지종류', '공동주택종류', '유형'],
   sido: ['시도명', '시도', '광역시도', 'as1', 'sido'],
   sigungu: ['시군구명', '시군구', '자치구', 'as2', 'sigungu'],
   dong: ['법정동명', '법정동', '읍면동', '읍면동명', '행정동', '동리', '동', 'as3', 'dong'],
-  roadAddress: ['도로명주소', '도로명 주소', '도로명', '주소', '단지주소', '지번주소', 'kaptaddr', 'dorojuso', 'road_address'],
+  jibunAddress: ['주소', '지번주소', '단지주소', 'kaptaddr'],
+  roadAddress: ['도로명주소', '도로명 주소', '도로명', 'dorojuso', 'road_address'],
   households: ['총세대수', '세대수', '총 세대수', '세대 수', '분양세대수', 'kaptdacnt', 'households'],
   builtYear: ['사용승인일', '준공년도', '준공연도', '사용검사일', '건축년도', '준공일', 'kaptusedate', 'built_year'],
   areaTypes: ['전용면적', '면적타입', '전용면적별세대현황', '공급면적', 'area_types'],
@@ -247,7 +262,7 @@ function makeDeterministicId(code, complexName, sido, sigungu, roadAddress) {
 }
 
 /** Import apartment complexes from a `data.go.kr` CSV file into LayoutStudio SQLite DB. */
-export function importApartmentsFromCsv({ csvPath, dataDir }) {
+export function importApartmentsFromCsv({ csvPath, dataDir, onlyApartments = false }) {
   const resolvedCsvPath = resolve(csvPath);
   const resolvedDataDir = resolve(dataDir || process.env.DATA_DIR?.trim() || './data');
   mkdirSync(join(resolvedDataDir, 'uploads'), { recursive: true });
@@ -263,9 +278,13 @@ export function importApartmentsFromCsv({ csvPath, dataDir }) {
   const col = {
     code: findColumnIndex(headers, HEADER_ALIASES.code),
     complexName: findColumnIndex(headers, HEADER_ALIASES.complexName),
+    complexNameAlt1: findColumnIndex(headers, HEADER_ALIASES.complexNameAlt1),
+    complexNameAlt2: findColumnIndex(headers, HEADER_ALIASES.complexNameAlt2),
+    kind: findColumnIndex(headers, HEADER_ALIASES.kind),
     sido: findColumnIndex(headers, HEADER_ALIASES.sido),
     sigungu: findColumnIndex(headers, HEADER_ALIASES.sigungu),
     dong: findColumnIndex(headers, HEADER_ALIASES.dong),
+    jibunAddress: findColumnIndex(headers, HEADER_ALIASES.jibunAddress),
     roadAddress: findColumnIndex(headers, HEADER_ALIASES.roadAddress),
     households: findColumnIndex(headers, HEADER_ALIASES.households),
     builtYear: findColumnIndex(headers, HEADER_ALIASES.builtYear),
@@ -306,21 +325,35 @@ export function importApartmentsFromCsv({ csvPath, dataDir }) {
     try {
       for (let i = 1; i < rows.length; i++) {
         const row = rows[i];
-        const complexName = cell(row, col.complexName);
+        if (onlyApartments && col.kind >= 0) {
+          const kind = cell(row, col.kind);
+          if (kind && kind !== '1' && !kind.includes('아파트')) {
+            skipped++;
+            continue;
+          }
+        }
+
+        const complexName =
+          cell(row, col.complexName) || cell(row, col.complexNameAlt1) || cell(row, col.complexNameAlt2);
         if (!complexName || complexName.length < 2) {
           skipped++;
           continue;
         }
 
-        const roadAddress = cell(row, col.roadAddress);
+        const rawRoadAddress = cell(row, col.roadAddress);
+        const rawJibunAddress = cell(row, col.jibunAddress);
         const inferred = inferAddressParts(
-          roadAddress,
+          rawJibunAddress || rawRoadAddress,
           cell(row, col.sido),
           cell(row, col.sigungu),
           cell(row, col.dong)
         );
-        const finalAddress =
-          roadAddress || [inferred.sido, inferred.sigungu, inferred.dong].filter(Boolean).join(' ');
+        const prefix = [inferred.sido, inferred.sigungu].filter(Boolean).join(' ');
+        const finalAddress = rawRoadAddress
+          ? prefix && !rawRoadAddress.startsWith(inferred.sido)
+            ? `${prefix} ${rawRoadAddress}`
+            : rawRoadAddress
+          : rawJibunAddress || [inferred.sido, inferred.sigungu, inferred.dong].filter(Boolean).join(' ');
         const id = makeDeterministicId(
           cell(row, col.code),
           complexName,
@@ -370,6 +403,7 @@ export function importApartmentsFromCsv({ csvPath, dataDir }) {
 function parseCliArgs(argv) {
   let csvPath = '';
   let dataDir = '';
+  let onlyApartments = false;
 
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
@@ -377,24 +411,26 @@ function parseCliArgs(argv) {
       dataDir = argv[++i] ?? '';
     } else if (arg.startsWith('--data-dir=')) {
       dataDir = arg.slice('--data-dir='.length);
+    } else if (arg === '--only-apartments') {
+      onlyApartments = true;
     } else if (!arg.startsWith('-') && !csvPath) {
       csvPath = arg;
     }
   }
 
-  return { csvPath, dataDir };
+  return { csvPath, dataDir, onlyApartments };
 }
 
 const isMainModule =
   typeof process.argv[1] === 'string' && import.meta.url === pathToFileURL(resolve(process.argv[1])).href;
 
 if (isMainModule) {
-  const { csvPath, dataDir } = parseCliArgs(process.argv.slice(2));
+  const { csvPath, dataDir, onlyApartments } = parseCliArgs(process.argv.slice(2));
   if (!csvPath) {
-    console.error('Usage: node scripts/import-apartments-csv.mjs <csvPath> [--data-dir <dir>]');
+    console.error('Usage: node scripts/import-apartments-csv.mjs <csvPath> [--data-dir <dir>] [--only-apartments]');
     process.exit(1);
   }
-  const result = importApartmentsFromCsv({ csvPath, dataDir });
+  const result = importApartmentsFromCsv({ csvPath, dataDir, onlyApartments });
   console.log(
     `Imported ${result.imported} apartments (skipped ${result.skipped}, encoding=${result.encoding}) into ${result.dataDir}`
   );
