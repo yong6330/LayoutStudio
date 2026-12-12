@@ -6,6 +6,7 @@ const PNG_1X1_BASE64 =
 
 const EXPECTED_FOOTER_LINKS = ['고객지원', '이용안내', '개인정보처리방침', '전체 안내'] as const;
 const EXPECTED_FOOTER_HREFS = ['/support', '/about#guide', '/privacy', '/about'] as const;
+const LEGACY_EMAIL_PATTERN = new RegExp(`yong6330${'@'}|${'@'}yonsei\\.ac\\.kr`);
 
 function synthesizeMultiRoomPngBuffer(): Buffer {
   const width = 300;
@@ -120,6 +121,9 @@ test.describe('LayoutStudio landing page, auth gate, SPACE dashboard, share clon
     await expect(page.locator('body')).not.toContainText('v0.1.0-alpha');
     await expect(page.locator('body')).not.toContainText('Layoutstudio');
     await expect(page.locator('body')).not.toContainText('LayoutStudio SPACE');
+    await expect(page.locator('body')).not.toContainText(LEGACY_EMAIL_PATTERN);
+    await expect(page.locator('#support a[href^="mailto:"]')).toHaveCount(1);
+    await expect(page.locator('#support')).toContainText('admin@onestudio.kr');
     await expect(page.locator('meta[property="og:url"]')).toHaveAttribute(
       'content',
       'https://layoutstudio.onestudio.kr/'
@@ -175,52 +179,34 @@ test.describe('LayoutStudio landing page, auth gate, SPACE dashboard, share clon
     await expect(page).toHaveURL(/\/space$/);
     await expect(page).toHaveTitle('내 SPACE · LayoutStudio');
 
-    // NoticePopupQueue displays oldest popup notice first with user's nickname
+    // NoticePopupQueue displays unified v2 major update notice with user's nickname and screenshots
     const noticePopup = page.getByRole('dialog');
     await expect(noticePopup).toBeVisible();
-    await expect(noticePopup.getByText('1 / 2')).toBeVisible();
-    await expect(
-      noticePopup.getByRole('heading', { name: 'LayoutStudio에 오신 것을 환영합니다.' })
-    ).toBeVisible();
-    await expect(noticePopup).toContainText(ownerNick);
-    await expect(noticePopup.getByRole('link', { name: '고객지원에서 보기' })).toHaveAttribute(
-      'href',
-      '/support?id=welcome-20261213'
-    );
-
-    // Clicking "닫기" advances for this visit only; reload re-shows undismissed notices
-    await noticePopup.getByRole('button', { name: '닫기', exact: true }).click();
-    await expect(noticePopup.getByText('2 / 2')).toBeVisible();
     await expect(
       noticePopup.getByRole('heading', {
-        name: /전국 46,000\+ 아파트 검색과 AI 2D\/3D 도면 자동 변환/,
+        name: /LayoutStudio v2 대규모 업데이트 안내/,
       })
     ).toBeVisible();
+    await expect(noticePopup).toContainText(ownerNick);
+    await expect(noticePopup.locator('figure img').first()).toBeVisible();
+    await expect(noticePopup.getByRole('link', { name: '고객지원에서 보기' })).toHaveAttribute(
+      'href',
+      '/support?id=major-update-v2-20261213'
+    );
+
+    // Clicking "닫기" closes for this visit only; reload re-shows undismissed notice
     await noticePopup.getByRole('button', { name: '닫기', exact: true }).click();
     await expect(noticePopup).toHaveCount(0);
 
     await page.reload();
     await expect(noticePopup).toBeVisible();
     await expect(
-      noticePopup.getByRole('heading', { name: 'LayoutStudio에 오신 것을 환영합니다.' })
-    ).toBeVisible();
-
-    // Clicking "다시 보지 않기" persists dismissal across reload and advances to next notice
-    await noticePopup.getByRole('button', { name: '다시 보지 않기', exact: true }).click();
-    await expect(
       noticePopup.getByRole('heading', {
-        name: /전국 46,000\+ 아파트 검색과 AI 2D\/3D 도면 자동 변환/,
+        name: /LayoutStudio v2 대규모 업데이트 안내/,
       })
     ).toBeVisible();
 
-    await page.reload();
-    await expect(noticePopup).toBeVisible();
-    await expect(
-      noticePopup.getByRole('heading', {
-        name: /전국 46,000\+ 아파트 검색과 AI 2D\/3D 도면 자동 변환/,
-      })
-    ).toBeVisible();
-
+    // Clicking "다시 보지 않기" persists dismissal across reload
     await noticePopup.getByRole('button', { name: '다시 보지 않기', exact: true }).click();
     await expect(noticePopup).toHaveCount(0);
 
@@ -422,7 +408,8 @@ test.describe('LayoutStudio landing page, auth gate, SPACE dashboard, share clon
     await expect(page).toHaveTitle('전체 안내 · LayoutStudio');
     await expect(page.getByRole('heading', { name: 'LayoutStudio 안내 및 법적 고지' })).toBeVisible();
     await expect(page.locator('body')).not.toContainText('LayoutStudio SPACE');
-    await expect(page.locator('#support')).toContainText('yong6330@onestudio.kr');
+    await expect(page.locator('#support')).toContainText('admin@onestudio.kr');
+    await expect(page.locator('body')).not.toContainText(LEGACY_EMAIL_PATTERN);
     await expect(page.locator('#guide')).toContainText('아파트 이름 검색');
     await expect(page.locator('#legal').getByRole('link', { name: /개인정보처리방침/ })).toHaveAttribute('href', '/privacy');
     await expect(page.locator('#legal').getByRole('link', { name: /이용약관/ })).toHaveAttribute('href', '/terms');
@@ -471,9 +458,13 @@ test.describe('LayoutStudio landing page, auth gate, SPACE dashboard, share clon
     await expect(page.locator('header').getByRole('link', { name: '로그인' })).toBeVisible();
     const supportToggle = page.getByRole('button', { name: /테마로 전환/ });
     await expect(supportToggle).toBeVisible();
-    await expect(page.getByRole('article')).toContainText('전국 46,000+ 아파트 검색');
+    await expect(page.getByRole('article')).toContainText('전국 46,000+ 아파트 이름 검색');
+    const supportImages = page.getByRole('article').locator('figure img');
+    await expect(supportImages).toHaveCount(7);
+    await expect(supportImages.first()).toBeVisible();
+    await expect(page.getByRole('article').locator('figure.max-w-\\[260px\\]')).toHaveCount(1);
     await expect(page.getByText('문의 및 버그 제보', { exact: true })).toBeVisible();
-    await expect(page.getByRole('link', { name: 'yong6330@onestudio.kr' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'admin@onestudio.kr' })).toBeVisible();
     await expectStandardFooter(page);
 
     // Filter by category and search
@@ -482,14 +473,22 @@ test.describe('LayoutStudio landing page, auth gate, SPACE dashboard, share clon
     await expect(page.getByRole('listitem').first()).toContainText('홈 화면에 LayoutStudio 추가하기');
 
     await page.getByLabel('분류').selectOption('');
-    await page.getByLabel('공지 검색').fill('환영');
+    await page.getByLabel('공지 검색').fill('서버 전환');
     await expect(page.getByRole('listitem')).toHaveCount(1);
     await page.getByRole('listitem').getByRole('link').click();
-    await expect(page.getByRole('article').getByRole('heading', { name: 'LayoutStudio에 오신 것을 환영합니다.' })).toBeVisible();
+    await expect(
+      page.getByRole('article').getByRole('heading', { name: /LayoutStudio v2 대규모 업데이트 안내/ })
+    ).toBeVisible();
 
-    // Deep-link ?id=welcome-20261213 works directly on load
-    await page.goto('/support?id=welcome-20261213');
-    await expect(page.getByRole('article').getByRole('heading', { name: 'LayoutStudio에 오신 것을 환영합니다.' })).toBeVisible();
+    // Deep-link ?id=install-guide-20261213 and ?id=major-update-v2-20261213 work directly on load
+    await page.goto('/support?id=install-guide-20261213');
+    await expect(
+      page.getByRole('article').getByRole('heading', { name: /홈 화면에 LayoutStudio 추가하기/ })
+    ).toBeVisible();
+    await page.goto('/support?id=major-update-v2-20261213');
+    await expect(
+      page.getByRole('article').getByRole('heading', { name: /LayoutStudio v2 대규모 업데이트 안내/ })
+    ).toBeVisible();
 
     // Mobile viewport check on /login, /signup, /support -> zero horizontal overflow
     await page.setViewportSize({ width: 390, height: 844 });

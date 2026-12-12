@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 
 import { getDb, closeDb } from '$lib/layoutstudio/server/db';
 import { registerUser } from '$lib/layoutstudio/server/auth';
@@ -36,6 +36,20 @@ describe('Notices data, account-scoped popup queue, and API endpoints', () => {
     else process.env.DATA_DIR = prevDataDir;
   });
 
+  it('references existing screenshot image files under static/ for every notice block', () => {
+    const imageBlocks = LAYOUTSTUDIO_NOTICES.flatMap((notice) =>
+      notice.blocks.filter((block) => Boolean(block.image))
+    );
+    expect(imageBlocks.length).toBe(7);
+
+    for (const block of imageBlocks) {
+      const relativePath = block.image!.replace(/^\/+/, '');
+      const fullPath = resolve(process.cwd(), 'static', relativePath);
+      expect(existsSync(fullPath), `Missing image asset: ${fullPath}`).toBe(true);
+      expect(statSync(fullPath).size, `Empty image asset: ${fullPath}`).toBeGreaterThan(10_000);
+    }
+  });
+
   it('creates notice_dismissals table and orders public & pending popup notices correctly', () => {
     const db = getDb(dir);
     const tables = db.prepare("SELECT name FROM sqlite_master WHERE type='table'").all() as {
@@ -53,20 +67,27 @@ describe('Notices data, account-scoped popup queue, and API endpoints', () => {
 
     const publicList = listPublicNotices();
     expect(publicList.map((n) => n.id)).toEqual([
-      'v2-1-apt-ai-20261213',
-      'welcome-20261213',
+      'major-update-v2-20261213',
       'install-guide-20261213',
     ]);
 
     const pending = getPendingPopupNotices(db, alice.id);
-    // Oldest popup first; popup:false install guide excluded
-    expect(pending.map((n) => n.id)).toEqual(['welcome-20261213', 'v2-1-apt-ai-20261213']);
+    // popup:true unified major update included; popup:false install guide excluded
+    expect(pending.map((n) => n.id)).toEqual(['major-update-v2-20261213']);
     expect(pending.some((n) => n.id === 'install-guide-20261213')).toBe(false);
 
-    // Same publishedAt tie-break follows LearnStudio: lower array index (later entry) comes first
+    // Multi-popup ordering returns oldest publishedAt first
+    const multiPopup = getPendingPopupNotices(db, alice.id, [
+      { ...LAYOUTSTUDIO_NOTICES[0], id: 'newer-popup', publishedAt: '2026-12-13T03:00:00+09:00', popup: true },
+      { ...LAYOUTSTUDIO_NOTICES[0], id: 'older-popup', publishedAt: '2026-12-12T03:00:00+09:00', popup: true },
+      { ...LAYOUTSTUDIO_NOTICES[1], id: 'non-popup', popup: false },
+    ]);
+    expect(multiPopup.map((n) => n.id)).toEqual(['older-popup', 'newer-popup']);
+
+    // Same publishedAt tie-break follows LearnStudio: higher array index (earlier entry) comes first
     const tied = getPendingPopupNotices(db, alice.id, [
       { ...LAYOUTSTUDIO_NOTICES[0], id: 'newer-entry', publishedAt: '2026-12-13T00:00:00+09:00' },
-      { ...LAYOUTSTUDIO_NOTICES[1], id: 'older-entry', publishedAt: '2026-12-13T00:00:00+09:00' },
+      { ...LAYOUTSTUDIO_NOTICES[1], id: 'older-entry', publishedAt: '2026-12-13T00:00:00+09:00', popup: true },
     ]);
     expect(tied.map((n) => n.id)).toEqual(['older-entry', 'newer-entry']);
   });
@@ -89,26 +110,22 @@ describe('Notices data, account-scoped popup queue, and API endpoints', () => {
     });
 
     expect(dismissPopupNotice(db, alice.id, 'unknown-id')).toBe(false);
-    expect(dismissPopupNotice(db, alice.id, 'welcome-20261213')).toBe(true);
+    expect(dismissPopupNotice(db, alice.id, 'major-update-v2-20261213')).toBe(true);
     // Idempotent repeat dismiss succeeds cleanly
-    expect(dismissPopupNotice(db, alice.id, 'welcome-20261213')).toBe(true);
+    expect(dismissPopupNotice(db, alice.id, 'major-update-v2-20261213')).toBe(true);
 
-    // Alice only has the newer notice left; Bob still has both
-    expect(getPendingPopupNotices(db, alice.id).map((n) => n.id)).toEqual([
-      'v2-1-apt-ai-20261213',
-    ]);
+    // Alice has dismissed the popup; Bob still sees it
+    expect(getPendingPopupNotices(db, alice.id).map((n) => n.id)).toEqual([]);
     expect(getPendingPopupNotices(db, bob.id).map((n) => n.id)).toEqual([
-      'welcome-20261213',
-      'v2-1-apt-ai-20261213',
+      'major-update-v2-20261213',
     ]);
 
     // Bumping revision re-queues the notice for Alice
     const bumpedNotices = LAYOUTSTUDIO_NOTICES.map((item) =>
-      item.id === 'welcome-20261213' ? { ...item, revision: '2' } : item
+      item.id === 'major-update-v2-20261213' ? { ...item, revision: '2' } : item
     );
     expect(getPendingPopupNotices(db, alice.id, bumpedNotices).map((n) => n.id)).toEqual([
-      'welcome-20261213',
-      'v2-1-apt-ai-20261213',
+      'major-update-v2-20261213',
     ]);
   });
 
@@ -133,8 +150,8 @@ describe('Notices data, account-scoped popup queue, and API endpoints', () => {
       ],
     ]);
 
-    expect(formatNoticeDate('2026-12-13T01:00:00+09:00', true)).toBe('2026.12.13');
-    expect(formatNoticeDate('2026-12-13T01:00:00+09:00', false)).toBe('2026년 12월 13일 01:00');
+    expect(formatNoticeDate('2026-12-13T03:00:00+09:00', true)).toBe('2026.12.13');
+    expect(formatNoticeDate('2026-12-13T03:00:00+09:00', false)).toBe('2026년 12월 13일 03:00');
   });
 
   it('enforces auth and 404 semantics on /api/layoutstudio/notices endpoints', async () => {
@@ -153,8 +170,7 @@ describe('Notices data, account-scoped popup queue, and API endpoints', () => {
     expect(listRes.headers.get('cache-control')).toBe('no-store');
     const listBody = (await listRes.json()) as { notices: Array<{ id: string }> };
     expect(listBody.notices.map((n) => n.id)).toEqual([
-      'v2-1-apt-ai-20261213',
-      'welcome-20261213',
+      'major-update-v2-20261213',
       'install-guide-20261213',
     ]);
 
@@ -166,12 +182,12 @@ describe('Notices data, account-scoped popup queue, and API endpoints', () => {
 
     // Dismiss requires authentication
     const unauthDismiss = await dismissNoticePost({
-      params: { id: 'welcome-20261213' },
+      params: { id: 'major-update-v2-20261213' },
       locals: { user: null },
     } as Parameters<typeof dismissNoticePost>[0]);
     expect(unauthDismiss.status).toBe(401);
 
-    // Authenticated pending returns oldest-first queue
+    // Authenticated pending returns the unified popup notice
     const authPending = await pendingNoticesGet({
       locals: { user: alice },
     } as Parameters<typeof pendingNoticesGet>[0]);
@@ -179,8 +195,7 @@ describe('Notices data, account-scoped popup queue, and API endpoints', () => {
     expect(authPending.headers.get('cache-control')).toBe('no-store');
     const authPendingBody = (await authPending.json()) as { notices: Array<{ id: string }> };
     expect(authPendingBody.notices.map((n) => n.id)).toEqual([
-      'welcome-20261213',
-      'v2-1-apt-ai-20261213',
+      'major-update-v2-20261213',
     ]);
 
     // Unknown notice ID returns 404
@@ -192,7 +207,7 @@ describe('Notices data, account-scoped popup queue, and API endpoints', () => {
 
     // Dismissing valid notice succeeds and updates pending queue
     const okDismiss = await dismissNoticePost({
-      params: { id: 'welcome-20261213' },
+      params: { id: 'major-update-v2-20261213' },
       locals: { user: alice },
     } as Parameters<typeof dismissNoticePost>[0]);
     expect(okDismiss.status).toBe(200);
@@ -202,6 +217,6 @@ describe('Notices data, account-scoped popup queue, and API endpoints', () => {
       locals: { user: alice },
     } as Parameters<typeof pendingNoticesGet>[0]);
     const afterBody = (await afterDismiss.json()) as { notices: Array<{ id: string }> };
-    expect(afterBody.notices.map((n) => n.id)).toEqual(['v2-1-apt-ai-20261213']);
+    expect(afterBody.notices.map((n) => n.id)).toEqual([]);
   });
 });

@@ -215,8 +215,7 @@ SOFTWARE.</pre>
         <p class="text-base font-bold text-gray-900">ONESTUDIO · 용석희 / YONG Seokhee</p>
         <ul class="space-y-1 text-gray-600">
           <li>소속: 연세대학교 미래캠퍼스 소프트웨어학부 24학번 (YONSEI University MIRAE CAMPUS SW '24)</li>
-          <li>ONESTUDIO 이메일: <a href={`mailto:${LEGAL_META.cpoEmail}`} class="text-blue-600 underline">{LEGAL_META.cpoEmail}</a></li>
-          <li>YONSEI 이메일: <a href={`mailto:${LEGAL_META.creatorEmailYonsei}`} class="text-blue-600 underline">{LEGAL_META.creatorEmailYonsei}</a></li>
+          <li>공식 이메일: <a href={`mailto:${LEGAL_META.cpoEmail}`} class="text-blue-600 underline">{LEGAL_META.cpoEmail}</a></li>
         </ul>
         <p class="pt-1 text-xs text-gray-500">
           LayoutStudio는 ONESTUDIO의 프로젝트입니다. 개발 과정에서 오픈소스를 참고했고 AI 코딩 보조 도구를 활용했습니다.

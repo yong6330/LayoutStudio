@@ -418,34 +418,20 @@
             <p class="eyebrow">Contact</p>
             <h2>문의 &amp; 버그 신고</h2>
             <p class="support-copy">
-              협업 문의나 소중한 의견은 모두 감사히 받겠습니다.<br />
-              학교 구성원은 학교 메일로, 외부 방문객은 개인 메일로 보내주시면 확인하겠습니다.
+              협업 문의, 버그 제보, 소중한 의견은 모두 감사히 받겠습니다.<br />
+              ONESTUDIO 공식 이메일로 보내주시면 확인 후 답변드리겠습니다.
             </p>
-            <div class="contact-mail-grid">
+            <div class="contact-mail-grid single">
               <div class="mail-card">
                 <span class="mail-icon" aria-hidden="true">✉</span>
                 <div>
-                  <small>YONSEI</small>
-                  <strong>yong6330@yonsei.ac.kr</strong>
+                  <small>ONESTUDIO 공식 이메일</small>
+                  <strong>admin@onestudio.kr</strong>
                 </div>
                 <a
                   class="mail-send-icon"
-                  href="mailto:yong6330@yonsei.ac.kr?subject=LayoutStudio%20%EB%AC%B8%EC%9D%98%20%EB%B0%8F%20%EB%B2%84%EA%B7%B8%20%EC%8B%A0%EA%B3%A0"
-                  aria-label="YONSEI 메일 보내기"
-                >
-                  ↗
-                </a>
-              </div>
-              <div class="mail-card">
-                <span class="mail-icon" aria-hidden="true">✉</span>
-                <div>
-                  <small>ONESTUDIO</small>
-                  <strong>yong6330@onestudio.kr</strong>
-                </div>
-                <a
-                  class="mail-send-icon"
-                  href="mailto:yong6330@onestudio.kr?subject=LayoutStudio%20%EB%AC%B8%EC%9D%98%20%EB%B0%8F%20%EB%B2%84%EA%B7%B8%20%EC%8B%A0%EA%B3%A0"
-                  aria-label="ONESTUDIO 메일 보내기"
+                  href="mailto:admin@onestudio.kr?subject=LayoutStudio%20%EB%AC%B8%EC%9D%98%20%EB%B0%8F%20%EB%B2%84%EA%B7%B8%20%EC%8B%A0%EA%B3%A0"
+                  aria-label="ONESTUDIO 공식 메일 보내기"
                 >
                   ↗
                 </a>
@@ -482,7 +468,7 @@
           </div>
           <a
             class="primary-btn large"
-            href="mailto:yong6330@onestudio.kr?subject=ONESTUDIO%20Join%20Us"
+            href="mailto:admin@onestudio.kr?subject=ONESTUDIO%20Join%20Us"
           >
             문의하기
           </a>

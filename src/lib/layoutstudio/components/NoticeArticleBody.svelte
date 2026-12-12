@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { asset } from '$app/paths';
+  import type { AssetPath } from '$app/types';
   import {
     formatNoticeDate,
     personalizeNoticeText,
@@ -30,7 +32,7 @@
 
   <div class="mt-6 space-y-6">
     {#each article.blocks as block, blockIdx (`${article.id}-block-${blockIdx}`)}
-      <section class="space-y-2">
+      <section class="space-y-2.5">
         {#if block.heading}
           <h3 class="text-base font-bold text-gray-900">
             {personalizeNoticeText(block.heading, nickname)}
@@ -50,6 +52,28 @@
             {/if}
           {/each}
         </p>
+        {#if block.image}
+          <figure
+            class="mt-3 overflow-hidden rounded-xl border border-gray-200 bg-gray-50 shadow-sm dark:border-gray-700 dark:bg-gray-900/60 {block.kind === 'mobile'
+              ? 'max-w-[260px] mx-auto'
+              : 'w-full'}"
+          >
+            <img
+              src={asset(block.image.replace(/^\/+/, '') as AssetPath)}
+              alt={personalizeNoticeText(
+                block.caption ?? block.heading ?? 'LayoutStudio 안내 화면',
+                nickname
+              )}
+              loading="lazy"
+              class="block h-auto w-full"
+            />
+            {#if block.caption}
+              <figcaption class="border-t border-gray-200 bg-white/90 px-3 py-2 text-center text-xs leading-relaxed text-gray-500 dark:border-gray-700 dark:bg-gray-800/90 dark:text-gray-400">
+                {personalizeNoticeText(block.caption, nickname)}
+              </figcaption>
+            {/if}
+          </figure>
+        {/if}
       </section>
     {/each}
   </div>

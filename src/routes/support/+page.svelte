@@ -50,7 +50,7 @@
         item.category,
         ...item.blocks.map(
           (block) =>
-            `${personalizeNoticeText(block.heading ?? '', nickname)} ${personalizeNoticeText(block.text, nickname)}`
+            `${personalizeNoticeText(block.heading ?? '', nickname)} ${personalizeNoticeText(block.text, nickname)} ${personalizeNoticeText(block.caption ?? '', nickname)}`
         ),
       ]
         .join(' ')

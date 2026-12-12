@@ -39,8 +39,7 @@ export const LEGAL_META = {
   operator: 'ONESTUDIO (운영자 용석희, 개인 프로젝트)',
   cpoName: '용석희',
   cpoTitle: '운영자(개인정보 보호책임자)',
-  cpoEmail: 'yong6330@onestudio.kr',
-  creatorEmailYonsei: 'yong6330@yonsei.ac.kr',
+  cpoEmail: 'admin@onestudio.kr',
   minAge: '만 14세 이상',
   effectiveDate: '2026년 12월 13일',
   lastRevisedDate: '2026년 12월 13일',
@@ -96,17 +95,17 @@ export const PRIVACY_LABELING_CARDS: readonly LegalLabelCard[] = [
     summary: '열람·정정·삭제·처리정지·전송요구권(제35조의2)',
     detail: [
       '내 SPACE(/space)에서 프로젝트 및 연결된 업로드 도면 이미지를 직접 삭제 가능',
-      '열람·정정·삭제·처리정지 및 개인정보 전송요구권(제35조의2)을 이메일(yong6330@onestudio.kr)로 행사 가능',
+      '열람·정정·삭제·처리정지 및 개인정보 전송요구권(제35조의2)을 이메일(admin@onestudio.kr)로 행사 가능',
       '전송요구 시 JSON 등 전자적 형식으로 지체 없이 처리 및 결과 통지',
     ],
   },
   {
     id: 'cpo',
     title: '개인정보 보호책임자',
-    summary: '용석희 (운영자) · yong6330@onestudio.kr',
+    summary: '용석희 (운영자) · admin@onestudio.kr',
     detail: [
       '성명 / 직책: 용석희 / 운영자(개인정보 보호책임자)',
-      '이메일: yong6330@onestudio.kr (이메일 문의 전용)',
+      '이메일: admin@onestudio.kr (이메일 문의 전용)',
       '권익침해 구제: 개인정보분쟁조정위원회 1833-6972 · 침해신고센터 118',
     ],
   },
@@ -261,7 +260,7 @@ export const PRIVACY_ARTICLES: readonly LegalArticle[] = [
         ],
         bullets: [
           '전송 가능 항목: 회원 계정 기본 정보(닉네임, 이메일, 가입 일시, 약관 동의 일시) 및 본인이 저장한 SPACE 프로젝트 데이터(JSON)',
-          '전송 형식 및 방법: 기계 판독이 가능한 JSON 등 표준 전자적 형식으로 제공하며, 이메일(yong6330@onestudio.kr)로 요청 시 본인 확인 후 지체 없이(법정 기한 이내) 처리하고 결과를 안내합니다.',
+          '전송 형식 및 방법: 기계 판독이 가능한 JSON 등 표준 전자적 형식으로 제공하며, 이메일(admin@onestudio.kr)로 요청 시 본인 확인 후 지체 없이(법정 기한 이내) 처리하고 결과를 안내합니다.',
         ],
       },
     ],
@@ -365,7 +364,7 @@ export const TERMS_ARTICLES: readonly LegalArticle[] = [
     id: 'terms-3',
     title: '제3조 (약관의 명시·효력 및 개정)',
     bullets: [
-      '운영자는 본 약관의 내용과 운영자 정보 및 문의처(yong6330@onestudio.kr)를 서비스 화면(/terms 및 /about)에 게시하여 이용자가 쉽게 확인할 수 있도록 합니다.',
+      '운영자는 본 약관의 내용과 운영자 정보 및 문의처(admin@onestudio.kr)를 서비스 화면(/terms 및 /about)에 게시하여 이용자가 쉽게 확인할 수 있도록 합니다.',
       '운영자는 「약관의 규제에 관한 법률」, 「개인정보 보호법」 등 관련 법령을 위배하지 않는 범위에서 본 약관을 개정할 수 있습니다.',
       '약관을 개정할 경우에는 적용일자 및 개정사유를 명시하여 시행일 최소 7일 전(이용자에게 불리하거나 중대한 변경의 경우 최소 30일 전)부터 서비스 공지 또는 화면 게시를 통해 안내합니다.',
       '이용자가 개정 약관의 적용에 동의하지 않는 경우 회원 탈퇴를 통해 이용계약을 해지할 수 있습니다.',
@@ -400,7 +399,7 @@ export const TERMS_ARTICLES: readonly LegalArticle[] = [
     title: '제6조 (회원 탈퇴 및 계정 관리)',
     bullets: [
       '회원은 자신의 이메일(아이디)과 비밀번호를 안전하게 관리할 책임이 있으며, 제3자에게 계정을 양도하거나 대여할 수 없습니다.',
-      '회원은 언제든지 내 SPACE(/space)에서 개별 프로젝트를 삭제하거나, 운영자 이메일(yong6330@onestudio.kr)로 회원 탈퇴를 요청하여 이용계약을 해지할 수 있습니다.',
+      '회원은 언제든지 내 SPACE(/space)에서 개별 프로젝트를 삭제하거나, 운영자 이메일(admin@onestudio.kr)로 회원 탈퇴를 요청하여 이용계약을 해지할 수 있습니다.',
       '회원 탈퇴가 처리되면 관련 법령이나 본 방침에 따라 예외적으로 보존하는 정보를 제외하고 계정 정보, 프로젝트 및 업로드된 도면 이미지는 지체 없이 삭제됩니다.',
     ],
   },

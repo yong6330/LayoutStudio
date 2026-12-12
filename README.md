@@ -85,6 +85,6 @@ npx playwright test tests/layoutstudio/ --project=chromium
 
 - **Project:** ONESTUDIO
 - **Creator:** 용석희 / YONG Seokhee (YONSEI University MIRAE CAMPUS SW '24)
-- **Contact:** `yong6330@onestudio.kr` / `yong6330@yonsei.ac.kr`
+- **Contact:** `admin@onestudio.kr`
 - **Legal:** [`docs/PRIVACY_POLICY.md`](docs/PRIVACY_POLICY.md), [`docs/TERMS_OF_SERVICE.md`](docs/TERMS_OF_SERVICE.md), [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md)
 - **License:** MIT (`THIRD_PARTY_LICENSES/openPlan3D-MIT.txt` 및 `package.json` 준수)

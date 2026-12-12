@@ -1704,6 +1704,10 @@
     margin-top: 2px;
 }
 
+.ls-landing .contact-mail-grid.single {
+    grid-template-columns: 1fr;
+}
+
 .ls-landing .mail-card {
     display: grid;
     grid-template-columns: 28px minmax(0, 1fr) 32px;
