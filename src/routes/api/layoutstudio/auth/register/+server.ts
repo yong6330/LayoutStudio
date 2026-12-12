@@ -13,14 +13,25 @@ const NO_STORE = { 'Cache-Control': 'no-store' };
 
 export const POST: RequestHandler = async ({ request, url, cookies }) => {
   const body = await readJsonObject(request);
-  if (!body || typeof body.username !== 'string' || typeof body.password !== 'string') {
-    return json({ error: '닉네임과 비밀번호를 입력해 주세요.' }, { status: 400, headers: NO_STORE });
+  if (
+    !body ||
+    typeof body.nickname !== 'string' ||
+    typeof body.email !== 'string' ||
+    typeof body.password !== 'string'
+  ) {
+    return json(
+      { error: '닉네임, 이메일, 비밀번호를 입력해 주세요.' },
+      { status: 400, headers: NO_STORE }
+    );
   }
 
   try {
     const { user, sessionToken } = registerUser(getDb(), {
-      username: body.username,
+      nickname: body.nickname,
+      email: body.email,
       password: body.password,
+      agreedTerms: body.agreedTerms === true,
+      agreedPrivacy: body.agreedPrivacy === true,
       inviteCode: typeof body.inviteCode === 'string' ? body.inviteCode : undefined,
       expectedInviteCode: process.env.INVITE_CODE,
     });

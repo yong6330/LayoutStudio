@@ -356,7 +356,7 @@ describe('createServerStore & projectValidation upload URL support', () => {
 
     it('creates a new project with Base64 image before uploading, persists thumbnails, lists, and deletes cleanly', async () => {
       const db = getDb(dir);
-      const alice = registerUser(db, { username: 'alice', password: 'password123' }).user;
+      const alice = registerUser(db, { nickname: 'alice', email: 'alice@example.com', password: 'password123', agreedTerms: true, agreedPrivacy: true }).user;
       const store = createServerStore({
         fetchImpl: makeRouteFetch(alice),
         draftStorage: memoryDraftStorage(),
@@ -401,7 +401,7 @@ describe('createServerStore & projectValidation upload URL support', () => {
 
     it('routes localStore to server when authenticated and falls back to IndexedDB when unauthenticated or embedded', async () => {
       const db = getDb(dir);
-      const alice = registerUser(db, { username: 'alice', password: 'password123' }).user;
+      const alice = registerUser(db, { nickname: 'alice', email: 'alice@example.com', password: 'password123', agreedTerms: true, agreedPrivacy: true }).user;
       const routeFetch = makeRouteFetch(alice);
       vi.stubGlobal('fetch', routeFetch);
 
@@ -427,7 +427,7 @@ describe('createServerStore & projectValidation upload URL support', () => {
 
     it('serializes overlapping save() calls for the same project without false 409 conflicts and recovers after failed queued writes', async () => {
       const db = getDb(dir);
-      const alice = registerUser(db, { username: 'alice', password: 'password123' }).user;
+      const alice = registerUser(db, { nickname: 'alice', email: 'alice@example.com', password: 'password123', agreedTerms: true, agreedPrivacy: true }).user;
       const routeFetch = makeRouteFetch(alice);
 
       let releaseFirstWrite!: () => void;
@@ -595,7 +595,7 @@ describe('createServerStore & projectValidation upload URL support', () => {
 
     it('preserves ServerDataStore version cache across repeated fetchAuthSession calls for the same user', async () => {
       const db = getDb(dir);
-      const alice = registerUser(db, { username: 'alice', password: 'password123' }).user;
+      const alice = registerUser(db, { nickname: 'alice', email: 'alice@example.com', password: 'password123', agreedTerms: true, agreedPrivacy: true }).user;
       const routeFetch = makeRouteFetch(alice);
 
       vi.stubGlobal(

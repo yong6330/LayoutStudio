@@ -1,4 +1,4 @@
-/* LayoutStudio SPACE landing page styles — strictly scoped under .ls-landing so nothing leaks to /space or /editor */
+/* LayoutStudio landing page styles — strictly scoped under .ls-landing so nothing leaks to /space or /editor */
 .ls-landing {
     --bg: #f7f8fb;
     --surface: #ffffff;
@@ -1903,8 +1903,29 @@
 .ls-landing .footer-identity-block {
     display: flex;
     align-items: center;
-    gap: 12px;
+    gap: 14px;
     min-width: 0;
+}
+
+.ls-landing .ls-logo-wrap {
+    display: inline-flex;
+    align-items: center;
+    flex-shrink: 0;
+}
+
+.ls-landing .ls-logo-img {
+    height: 24px;
+    width: auto;
+    object-fit: contain;
+    display: block;
+}
+
+.ls-landing .ls-logo-light {
+    display: block;
+}
+
+.ls-landing .ls-logo-dark {
+    display: none;
 }
 
 .ls-landing .footer-identity-block strong {
@@ -1913,12 +1934,12 @@
     font-weight: 900;
 }
 
-.ls-landing .footer-identity-block div {
+.ls-landing .footer-identity-block > div {
     display: grid;
     gap: 4px;
 }
 
-.ls-landing .footer-identity-block span {
+.ls-landing .footer-identity-block > div span {
     color: var(--blue);
     font-weight: 900;
 }

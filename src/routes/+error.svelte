@@ -20,6 +20,6 @@
     <button class="rounded bg-blue-600 px-4 py-2 text-white" onclick={retry}>{$t('errorPage.retry')}</button>
     {#if $currentProject}<button onclick={() => { if ($currentProject) exportAsJSON($currentProject); }}>{$t('errorPage.backup')}</button>{/if}
     <a class="p-2 underline" href={resolve('/space')}>{$t('errorPage.library')}</a>
-    <a class="p-2 underline" href={resolve('/')}>LayoutStudio SPACE</a>
+    <a class="p-2 underline" href={resolve('/')}>LayoutStudio</a>
   </div>
 </main>

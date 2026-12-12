@@ -7,12 +7,23 @@ import {
 export interface ClientAuthUser {
   id: string;
   username: string;
+  nickname: string;
+  email: string | null;
   createdAt: string;
 }
 
 export interface AuthSessionState {
   user: ClientAuthUser | null;
   inviteRequired: boolean;
+}
+
+export interface RegisterAccountInput {
+  nickname: string;
+  email: string;
+  password: string;
+  agreedTerms: boolean;
+  agreedPrivacy: boolean;
+  inviteCode?: string;
 }
 
 let lastSyncedUserId: string | null | undefined = undefined;
@@ -77,16 +88,16 @@ export async function fetchAuthSession(): Promise<AuthSessionState> {
   }
 }
 
-/** Authenticate an existing account and switch localStore to server mode. */
+/** Authenticate an existing account by email (or legacy username) and switch localStore to server mode. */
 export async function loginWithPassword(
-  username: string,
+  email: string,
   password: string
 ): Promise<ClientAuthUser> {
   const res = await fetch('/api/layoutstudio/auth/login', {
     method: 'POST',
     credentials: 'same-origin',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ username, password }),
+    body: JSON.stringify({ email, password }),
   });
   if (!res.ok) {
     throw new Error(await readApiError(res, '로그인에 실패했습니다.'));
@@ -97,19 +108,18 @@ export async function loginWithPassword(
 }
 
 /** Register a new account and immediately switch localStore to server mode. */
-export async function registerAccount(
-  username: string,
-  password: string,
-  inviteCode?: string
-): Promise<ClientAuthUser> {
+export async function registerAccount(input: RegisterAccountInput): Promise<ClientAuthUser> {
   const res = await fetch('/api/layoutstudio/auth/register', {
     method: 'POST',
     credentials: 'same-origin',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      username,
-      password,
-      ...(inviteCode?.trim() ? { inviteCode: inviteCode.trim() } : {}),
+      nickname: input.nickname,
+      email: input.email,
+      password: input.password,
+      agreedTerms: input.agreedTerms,
+      agreedPrivacy: input.agreedPrivacy,
+      ...(input.inviteCode?.trim() ? { inviteCode: input.inviteCode.trim() } : {}),
     }),
   });
   if (!res.ok) {

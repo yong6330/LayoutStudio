@@ -377,7 +377,7 @@
   <div class="flex items-center gap-2 shrink-0">
     {#if authChecked}
       {#if user}
-        <span class="font-medium text-emerald-300">● {user.username}</span>
+        <span class="font-medium text-emerald-300" title={user.email ?? user.nickname}>● {user.nickname}</span>
         <button
           type="button"
           onclick={handleLogout}

@@ -4,13 +4,12 @@
   import type { ClientAuthUser } from '$lib/layoutstudio/client/auth';
   import {
     LANDING_CONCEPTS,
-    LANDING_DOCS,
     LANDING_FEATURES,
     LANDING_ROADMAP,
     LANDING_STEPS,
     LANDING_TECH_PILLS,
-    type LandingDocId,
   } from '$lib/layoutstudio/landingData';
+  import OneStudioLogo from './OneStudioLogo.svelte';
 
   interface Props {
     user: ClientAuthUser | null;
@@ -25,7 +24,6 @@
   let demoLoading = $state(false);
   let demoTimer: ReturnType<typeof setTimeout> | null = null;
 
-  let activeDocId = $state<LandingDocId | null>(null);
   let avatarFallback = $state(false);
   let donationNotice = $state(false);
 
@@ -56,33 +54,16 @@
     demoLoading = false;
     activeDemoStep = '0';
   }
-
-  function openDocModal(id: LandingDocId) {
-    activeDocId = id;
-  }
-
-  function closeDocModal() {
-    activeDocId = null;
-  }
-
-  function handleWindowKeydown(event: KeyboardEvent) {
-    if (event.key === 'Escape' && activeDocId !== null) {
-      activeDocId = null;
-    }
-  }
-
-  const activeDoc = $derived(activeDocId ? LANDING_DOCS[activeDocId] : null);
 </script>
 
-<svelte:window onkeydown={handleWindowKeydown} onpointermove={handlePointerMove} />
+<svelte:window onpointermove={handlePointerMove} />
 
 <div class="ls-landing" bind:this={rootEl}>
   <div class="pointer-glow" aria-hidden="true"></div>
 
   <header class="site-header">
-    <a class="brand" href="#top" aria-label="LayoutStudio SPACE 홈">
+    <a class="brand" href="#top" aria-label="LayoutStudio 홈">
       <span class="brand-word">Layout<span>Studio</span></span>
-      <span class="engine-mark">SPACE</span>
     </a>
 
     <nav class="site-nav" aria-label="랜딩 페이지 메뉴">
@@ -90,14 +71,14 @@
       <a href="#structure">구조</a>
       <a href="#how-to-use">이용 방법</a>
       <a href="#roadmap">다음 단계</a>
-      <a href="#creator">ONE STUDIO</a>
+      <a href="#creator">ONESTUDIO</a>
       <a href="#support">문의</a>
       <a href="#join">Join Us</a>
     </nav>
 
     <div class="header-actions">
       {#if user}
-        <span class="user-badge" title={user.username}>● {user.username}</span>
+        <span class="user-badge" title={user.email ?? user.nickname}>● {user.nickname}</span>
         <button type="button" class="ghost-btn" onclick={onLogout}>로그아웃</button>
         <a class="primary-btn" href={resolve('/space')}>내 SPACE 열기</a>
       {:else}
@@ -118,7 +99,7 @@
           <span>가구 배치는 현실적으로.</span>
         </h1>
         <p class="hero-description">
-          LayoutStudio SPACE는 2D 실측 편집과 3D 미리보기를 한 화면에서 제공하는 공간 배치 플래너입니다.
+          LayoutStudio는 2D 실측 편집과 3D 미리보기를 한 화면에서 제공하는 공간 배치 플래너입니다.
           한국 아파트 표준 평형과 내 도면 실측 보정, 기기 간 클라우드 동기화, 모바일 터치 편집까지 브라우저에서 바로 경험하세요.
         </p>
 
@@ -134,14 +115,14 @@
         </div>
 
         <p class="hero-note">
-          LayoutStudio SPACE는 로그인 후 이용할 수 있으며, 모든 프로젝트와 도면 이미지가 계정에 안전하게 동기화됩니다.
+          LayoutStudio는 로그인 후 이용할 수 있으며, 모든 프로젝트와 도면 이미지가 계정의 SPACE에 안전하게 동기화됩니다.
         </p>
       </div>
 
-      <div class="hero-panel" aria-label="LayoutStudio SPACE 요약">
+      <div class="hero-panel" aria-label="LayoutStudio 요약">
         <div class="panel-topline">
           <span>LayoutStudio</span>
-          <strong>SPACE ENGINE · v2.1</strong>
+          <strong>2D · 3D PLANNER · v2.1</strong>
         </div>
 
         <div class="mock-floorplan mock-flow" id="mockFloorplan">
@@ -200,7 +181,7 @@
     <section id="features" class="content-section">
       <div class="section-head">
         <p class="eyebrow">Features</p>
-        <h2>LayoutStudio SPACE v2 핵심 기능</h2>
+        <h2>LayoutStudio v2 핵심 기능</h2>
       </div>
       <div class="feature-grid">
         {#each LANDING_FEATURES as feature (feature.number)}
@@ -218,7 +199,7 @@
         <p class="eyebrow">Structure</p>
         <h2>개념은 단순하게 유지합니다</h2>
         <p class="section-copy">
-          LayoutStudio SPACE는 사용자가 이해하기 쉽도록 저장 단위를 개인 SPACE로 통합하고,
+          LayoutStudio는 사용자가 이해하기 쉽도록 저장 단위를 개인 SPACE로 통합하고,
           그 안에서 아파트 평면도·도면 이미지·가구 배치·공유 링크를 직관적으로 관리합니다.
         </p>
       </div>
@@ -267,8 +248,8 @@
         <div class="use-demo-progress" aria-hidden="true"><span></span></div>
 
         <div class="use-demo-default">
-          <strong class="demo-default-logo"><span>Layout</span>Studio <em>SPACE</em></strong>
-          <span class="demo-version-pill">LayoutStudio SPACE · v2.1</span>
+          <strong class="demo-default-logo"><span>Layout</span>Studio</strong>
+          <span class="demo-version-pill">LayoutStudio · v2.1</span>
           <small class="demo-idle-hint">단계 카드에 마우스를 올리거나 클릭하면 예시 화면이 열립니다.</small>
         </div>
 
@@ -342,7 +323,7 @@
             <i></i>
             <span><em>5월 8일</em><b>v0.1 프로토타입</b></span>
             <i></i>
-            <span><em>NOW</em><b>LayoutStudio SPACE v2</b></span>
+            <span><em>NOW</em><b>LayoutStudio v2</b></span>
             <i></i>
             <span class="future"><em>...</em></span>
           </div>
@@ -362,7 +343,7 @@
 
     <section id="creator" class="content-section creator-lab-section">
       <div class="section-head">
-        <p class="eyebrow">ONE STUDIO</p>
+        <p class="eyebrow">ONESTUDIO</p>
         <h2>개발자 정보</h2>
       </div>
 
@@ -373,7 +354,7 @@
             href="https://github.com/yong6330/LayoutStudio"
             target="_blank"
             rel="noopener noreferrer"
-            aria-label="LayoutStudio SPACE GitHub 저장소"
+            aria-label="LayoutStudio GitHub 저장소"
           >
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <path
@@ -388,7 +369,7 @@
               {#if !avatarFallback}
                 <img
                   src={asset('assets/IMG_8847.png')}
-                  alt="ONE STUDIO 용석희"
+                  alt="ONESTUDIO 용석희"
                   onerror={() => (avatarFallback = true)}
                 />
               {:else}
@@ -400,7 +381,7 @@
               <h2 class="creator-name-line">
                 용석희
                 <span class="creator-name-stack">
-                  <b>ONE STUDIO</b>
+                  <b>ONESTUDIO</b>
                   <em>YONG Seokhee</em>
                 </span>
               </h2>
@@ -414,7 +395,7 @@
           <p class="creator-message">
             이번 프로젝트는 집 안 가구 배치를 고민하다가 답답함을 느껴 밤새 만들기 시작했습니다.
             누구나 손쉽게 배치를 바꿔보고 2D와 3D로 마음껏 실험하며 자신에게 맞는 공간을 찾아갈 수 있기를 바랍니다.
-            ONE STUDIO와 LayoutStudio SPACE의 여정에 함께해 주셔서 감사합니다.
+            ONESTUDIO와 LayoutStudio의 여정에 함께해 주셔서 감사합니다.
           </p>
         </article>
 
@@ -422,7 +403,7 @@
           <p class="eyebrow">Development</p>
           <h3>개발 정보</h3>
           <p>
-            LayoutStudio SPACE는 ONE STUDIO의 프로젝트입니다. 퍼미시브 오픈소스 엔진 laanlabs/openPlan3D (MIT)를
+            LayoutStudio는 ONESTUDIO의 프로젝트입니다. 퍼미시브 오픈소스 엔진 laanlabs/openPlan3D (MIT)를
             코어 2D/3D 엔진으로 통합하고, 한국형 주거 UX와 클라우드 동기화·모바일 편집 환경을 구축했습니다.
           </p>
           <div class="tech-pill-grid" aria-label="개발 정보">
@@ -452,7 +433,7 @@
                 </div>
                 <a
                   class="mail-send-icon"
-                  href="mailto:yong6330@yonsei.ac.kr?subject=LayoutStudio%20SPACE%20%EB%AC%B8%EC%9D%98%20%EB%B0%8F%20%EB%B2%84%EA%B7%B8%20%EC%8B%A0%EA%B3%A0"
+                  href="mailto:yong6330@yonsei.ac.kr?subject=LayoutStudio%20%EB%AC%B8%EC%9D%98%20%EB%B0%8F%20%EB%B2%84%EA%B7%B8%20%EC%8B%A0%EA%B3%A0"
                   aria-label="YONSEI 메일 보내기"
                 >
                   ↗
@@ -461,13 +442,13 @@
               <div class="mail-card">
                 <span class="mail-icon" aria-hidden="true">✉</span>
                 <div>
-                  <small>ONE STUDIO</small>
+                  <small>ONESTUDIO</small>
                   <strong>yong6330@onestudio.kr</strong>
                 </div>
                 <a
                   class="mail-send-icon"
-                  href="mailto:yong6330@onestudio.kr?subject=LayoutStudio%20SPACE%20%EB%AC%B8%EC%9D%98%20%EB%B0%8F%20%EB%B2%84%EA%B7%B8%20%EC%8B%A0%EA%B3%A0"
-                  aria-label="ONE STUDIO 메일 보내기"
+                  href="mailto:yong6330@onestudio.kr?subject=LayoutStudio%20%EB%AC%B8%EC%9D%98%20%EB%B0%8F%20%EB%B2%84%EA%B7%B8%20%EC%8B%A0%EA%B3%A0"
+                  aria-label="ONESTUDIO 메일 보내기"
                 >
                   ↗
                 </a>
@@ -479,7 +460,7 @@
             <p class="eyebrow">Support</p>
             <h2>후원하기</h2>
             <p class="support-copy">
-              ONE STUDIO를 본격적으로 확장해 나가고자 합니다.<br />
+              ONESTUDIO를 본격적으로 확장해 나가고자 합니다.<br />
               여러분의 후원은 개발 및 유지해 나가는 과정에서 큰 힘이 됩니다.
             </p>
             <button
@@ -500,11 +481,11 @@
           <div>
             <p class="eyebrow">Join Us</p>
             <h2>OS의 여정에 함께 하세요.</h2>
-            <p>ONE STUDIO에서는 틀을 깨고 나만의 것을 만드는 과정에 함께할 분을 기다리고 있습니다.</p>
+            <p>ONESTUDIO에서는 틀을 깨고 나만의 것을 만드는 과정에 함께할 분을 기다리고 있습니다.</p>
           </div>
           <a
             class="primary-btn large"
-            href="mailto:yong6330@onestudio.kr?subject=ONE%20STUDIO%20Join%20Us"
+            href="mailto:yong6330@onestudio.kr?subject=ONESTUDIO%20Join%20Us"
           >
             문의하기
           </a>
@@ -514,7 +495,7 @@
 
     <section class="content-section start-now-section">
       <div class="start-now-card">
-        <p class="eyebrow">Start LayoutStudio SPACE</p>
+        <p class="eyebrow">Start LayoutStudio</p>
         <h2>자, 이제 시작해볼까요?</h2>
         <p>
           아파트 평형 템플릿이나 내 도면 이미지를 불러오고, 2D 실측 편집과 3D 미리보기로 원하는 가구 배치를 실험해보세요.
@@ -532,46 +513,20 @@
 
   <footer class="landing-footer">
     <div class="footer-identity-block">
-      <strong>ONE STUDIO</strong>
+      <OneStudioLogo variant="light" />
       <div>
-        <span>LayoutStudio SPACE</span>
+        <span>LayoutStudio</span>
         <small>Version v2.1</small>
       </div>
     </div>
     <div class="footer-right-stack">
       <p class="footer-copy">Copyright 2026 ONESTUDIO. All rights reserved.</p>
-      <div class="footer-link-row">
-        <button type="button" onclick={() => openDocModal('privacy')}>개인정보처리방침</button>
-        <button type="button" onclick={() => openDocModal('guide')}>이용 안내</button>
-        <button type="button" onclick={() => openDocModal('license')}>오픈소스 라이선스</button>
-        <button type="button" onclick={() => openDocModal('creator')}>제작자 정보</button>
-        <a href={resolve('/about')}>전체 안내 (/about)</a>
-      </div>
+      <nav aria-label="서비스 정보 및 약관" class="footer-link-row">
+        <a href={`${resolve('/about')}#support`}>고객지원</a>
+        <a href={`${resolve('/about')}#guide`}>이용안내</a>
+        <a href={resolve('/privacy')}>개인정보처리방침</a>
+        <a href={resolve('/about')}>전체 안내</a>
+      </nav>
     </div>
   </footer>
-
-  {#if activeDoc}
-    <div class="doc-modal open">
-      <button
-        type="button"
-        class="doc-modal-backdrop"
-        aria-label="문서 모달 닫기"
-        onclick={closeDocModal}
-      ></button>
-      <div class="doc-modal-panel" role="dialog" aria-modal="true" aria-labelledby="docModalTitle">
-        <button type="button" class="doc-modal-close" onclick={closeDocModal} aria-label="닫기">×</button>
-        <p class="eyebrow">LayoutStudio SPACE</p>
-        <h2 id="docModalTitle">{activeDoc.title}</h2>
-        <div class="doc-modal-body">
-          {#each activeDoc.sections as sec (sec.heading)}
-            <h3>{sec.heading}</h3>
-            {#each sec.paragraphs as para (para)}
-              <p>{para}</p>
-            {/each}
-          {/each}
-          <a class="doc-modal-footer-link" href={resolve('/about')}>이용안내 · 법적 고지 전체 보기 →</a>
-        </div>
-      </div>
-    </div>
-  {/if}
 </div>

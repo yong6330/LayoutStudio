@@ -256,7 +256,9 @@ describe('AI/CV Floorplan Vectorizer', () => {
     const pngBuffer = synthesizeFloorplanPng();
     const user: AuthUser = {
       id: 'u-vec-1',
-      username: 'designer',
+      username: 'designer@example.com',
+      nickname: 'designer',
+      email: 'designer@example.com',
       createdAt: '2026-12-11T00:00:00.000Z',
     };
 

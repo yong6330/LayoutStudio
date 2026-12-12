@@ -133,12 +133,13 @@ describe('Production Node server smoke test', () => {
     expect(existsSync(join(dataDir, 'uploads'))).toBe(true);
   });
 
-  it('serves GET / with 200 HTML containing LayoutStudio SPACE and OG metadata', async () => {
+  it('serves GET / with 200 HTML containing LayoutStudio and OG metadata', async () => {
     const res = await fetch(`${baseUrl}/`);
     expect(res.status).toBe(200);
     expect(res.headers.get('content-type')).toMatch(/text\/html/);
     const html = await res.text();
-    expect(html).toContain('LayoutStudio SPACE');
+    expect(html).toContain('<title>LayoutStudio</title>');
+    expect(html).not.toContain('LayoutStudio SPACE');
     expect(html).toContain('https://layoutstudio.onestudio.kr/');
     expect(html).toContain('/assets/preview-image.png');
     expect(html).not.toContain('v0.1.0-alpha');
@@ -166,10 +167,19 @@ describe('Production Node server smoke test', () => {
         'Content-Type': 'application/json',
         Origin: 'https://layout.onestudio.kr',
       },
-      body: JSON.stringify({ username: 'smokeuser', password: 'password123' }),
+      body: JSON.stringify({
+        nickname: '스모크유저',
+        email: 'smokeuser@example.com',
+        password: 'password123',
+        agreedTerms: true,
+        agreedPrivacy: true,
+      }),
     });
     expect(res.status).toBe(201);
-    const body = (await res.json()) as { user: { username: string } };
-    expect(body.user.username).toBe('smokeuser');
+    const body = (await res.json()) as {
+      user: { nickname: string; email: string | null };
+    };
+    expect(body.user.nickname).toBe('스모크유저');
+    expect(body.user.email).toBe('smokeuser@example.com');
   });
 });

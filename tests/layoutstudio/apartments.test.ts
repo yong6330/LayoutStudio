@@ -238,8 +238,8 @@ describe('Korean Apartment Search & Vector Floorplans', () => {
 
   it('strips images on floorplan registration, rejects malformed projects, updates counts, and enforces owner delete', () => {
     const db = getDb(dir);
-    const alice = registerUser(db, { username: 'alice', password: 'password1' }).user;
-    const bob = registerUser(db, { username: 'bob', password: 'password2' }).user;
+    const alice = registerUser(db, { nickname: 'alice', email: 'alice@example.com', password: 'password1', agreedTerms: true, agreedPrivacy: true }).user;
+    const bob = registerUser(db, { nickname: 'bob', email: 'bob@example.com', password: 'password2', agreedTerms: true, agreedPrivacy: true }).user;
 
     const targetApt = searchApartments(db, { query: '래미안 원베일리' })[0];
     expect(targetApt.floorplanCount).toBe(0);
@@ -336,8 +336,8 @@ describe('Korean Apartment Search & Vector Floorplans', () => {
 
   it('enforces auth, validation, and owner checks across all apartment API endpoints', async () => {
     const db = getDb(dir);
-    const alice = registerUser(db, { username: 'alice', password: 'password1' }).user;
-    const bob = registerUser(db, { username: 'bob', password: 'password2' }).user;
+    const alice = registerUser(db, { nickname: 'alice', email: 'alice@example.com', password: 'password1', agreedTerms: true, agreedPrivacy: true }).user;
+    const bob = registerUser(db, { nickname: 'bob', email: 'bob@example.com', password: 'password2', agreedTerms: true, agreedPrivacy: true }).user;
 
     // Unauthenticated requests return 401
     expect(

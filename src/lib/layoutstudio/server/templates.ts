@@ -157,8 +157,8 @@ export function publishSharedTemplate(
   }
 
   const userRow = db
-    .prepare('SELECT username FROM users WHERE id = ?')
-    .get(ownerId) as { username: string } | undefined;
+    .prepare("SELECT COALESCE(NULLIF(TRIM(nickname), ''), username) AS display_name FROM users WHERE id = ?")
+    .get(ownerId) as { display_name: string } | undefined;
   if (!userRow) {
     throw new TemplateError(404, '사용자를 찾을 수 없습니다.');
   }
@@ -174,7 +174,7 @@ export function publishSharedTemplate(
   return {
     id,
     ownerId,
-    ownerName: userRow.username,
+    ownerName: userRow.display_name,
     name,
     areaSqm,
     description,
@@ -187,7 +187,7 @@ export function publishSharedTemplate(
 export function listSharedTemplates(db: DatabaseSync): SharedTemplateSummary[] {
   const rows = db
     .prepare(
-      `SELECT t.id, t.owner_id, u.username AS owner_name, t.name, t.area_sqm, t.description, t.created_at
+      `SELECT t.id, t.owner_id, COALESCE(NULLIF(TRIM(u.nickname), ''), u.username) AS owner_name, t.name, t.area_sqm, t.description, t.created_at
        FROM shared_templates t
        JOIN users u ON u.id = t.owner_id
        ORDER BY t.created_at DESC`
@@ -219,7 +219,7 @@ export function getSharedTemplate(db: DatabaseSync, id: string): SharedTemplateR
 
   const row = db
     .prepare(
-      `SELECT t.id, t.owner_id, u.username AS owner_name, t.name, t.area_sqm, t.description, t.data_json, t.created_at
+      `SELECT t.id, t.owner_id, COALESCE(NULLIF(TRIM(u.nickname), ''), u.username) AS owner_name, t.name, t.area_sqm, t.description, t.data_json, t.created_at
        FROM shared_templates t
        JOIN users u ON u.id = t.owner_id
        WHERE t.id = ?`

@@ -6,7 +6,7 @@
 </script>
 
 <svelte:head>
-  <title>내 SPACE · LayoutStudio SPACE</title>
+  <title>내 SPACE · LayoutStudio</title>
 </svelte:head>
 
 <StartDashboard initialUser={data.user} />

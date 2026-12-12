@@ -78,8 +78,8 @@ describe('Projects, Shares, and Secured Uploads', () => {
 
   it('rejects stale expectedVersion with VersionConflictError and blocks cross-user reads', () => {
     const db = getDb(dir);
-    const alice = registerUser(db, { username: 'alice', password: 'password1' }).user;
-    const bob = registerUser(db, { username: 'bob', password: 'password2' }).user;
+    const alice = registerUser(db, { nickname: 'alice', email: 'alice@example.com', password: 'password1', agreedTerms: true, agreedPrivacy: true }).user;
+    const bob = registerUser(db, { nickname: 'bob', email: 'bob@example.com', password: 'password2', agreedTerms: true, agreedPrivacy: true }).user;
 
     const v1 = upsertProject(db, alice.id, {
       id: 'p1',
@@ -146,8 +146,8 @@ describe('Projects, Shares, and Secured Uploads', () => {
 
   it('saves thumbnails without bumping version and rejects unsafe data URLs', () => {
     const db = getDb(dir);
-    const alice = registerUser(db, { username: 'alice', password: 'password1' }).user;
-    const bob = registerUser(db, { username: 'bob', password: 'password2' }).user;
+    const alice = registerUser(db, { nickname: 'alice', email: 'alice@example.com', password: 'password1', agreedTerms: true, agreedPrivacy: true }).user;
+    const bob = registerUser(db, { nickname: 'bob', email: 'bob@example.com', password: 'password2', agreedTerms: true, agreedPrivacy: true }).user;
     upsertProject(db, alice.id, { id: 'p1', name: '59B', data: { id: 'p1' }, expectedVersion: null });
 
     saveThumbnailForOwner(db, alice.id, 'p1', 'data:image/jpeg;base64,/9j/4AAQ');
@@ -165,8 +165,8 @@ describe('Projects, Shares, and Secured Uploads', () => {
 
   it('validates upload magic bytes, 15MB cap, traversal IDs, and owner/share authorization', () => {
     const db = getDb(dir);
-    const alice = registerUser(db, { username: 'alice', password: 'password1' }).user;
-    const bob = registerUser(db, { username: 'bob', password: 'password2' }).user;
+    const alice = registerUser(db, { nickname: 'alice', email: 'alice@example.com', password: 'password1', agreedTerms: true, agreedPrivacy: true }).user;
+    const bob = registerUser(db, { nickname: 'bob', email: 'bob@example.com', password: 'password2', agreedTerms: true, agreedPrivacy: true }).user;
     upsertProject(db, alice.id, { id: 'p1', name: '집', data: { id: 'p1' }, expectedVersion: null });
     upsertProject(db, bob.id, { id: 'p-bob', name: '밥집', data: { id: 'p-bob' }, expectedVersion: null });
 
@@ -271,8 +271,8 @@ describe('Projects, Shares, and Secured Uploads', () => {
 
   it('enforces HTTP route auth, optimistic lock 409, share cloning, and upload security headers', async () => {
     const db = getDb(dir);
-    const alice = registerUser(db, { username: 'alice', password: 'password1' }).user;
-    const bob = registerUser(db, { username: 'bob', password: 'password2' }).user;
+    const alice = registerUser(db, { nickname: 'alice', email: 'alice@example.com', password: 'password1', agreedTerms: true, agreedPrivacy: true }).user;
+    const bob = registerUser(db, { nickname: 'bob', email: 'bob@example.com', password: 'password2', agreedTerms: true, agreedPrivacy: true }).user;
 
     // 1. Unauthenticated requests return 401
     expect(
@@ -682,7 +682,7 @@ describe('Projects, Shares, and Secured Uploads', () => {
 
   it('enforces UTF-8 byte limit on upsertProject, syncs data.id on POST /projects, and guards __proto__ in share mapping', async () => {
     const db = getDb(dir);
-    const alice = registerUser(db, { username: 'alice', password: 'password1' }).user;
+    const alice = registerUser(db, { nickname: 'alice', email: 'alice@example.com', password: 'password1', agreedTerms: true, agreedPrivacy: true }).user;
 
     // 6M Korean characters = 6M UTF-16 code units (< 16M chars) but 18M UTF-8 bytes (> 16 MiB)
     const multiByteNote = '가'.repeat(6_000_000);

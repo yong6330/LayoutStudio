@@ -381,13 +381,13 @@
     <div class="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-6 py-4">
       <div>
         <div class="flex items-center gap-2.5">
-          <h1 class="text-xl font-bold tracking-tight">LayoutStudio SPACE</h1>
+          <h1 class="text-xl font-bold tracking-tight">LayoutStudio</h1>
           <span class="rounded-full bg-blue-500/20 px-2.5 py-0.5 text-[11px] font-semibold text-blue-200">
             한국형 아파트 2D·3D 플래너
           </span>
         </div>
         <p class="mt-0.5 text-xs text-white/65">
-          표준 평면도 템플릿이나 내 도면 이미지로 바로 가구 배치를 시작하세요.
+          내 SPACE 워크스페이스에서 표준 평면도 템플릿이나 내 도면 이미지로 바로 가구 배치를 시작하세요.
         </p>
       </div>
 
@@ -407,7 +407,7 @@
         {#if authChecked || user}
           {#if user}
             <div class="flex items-center gap-2 rounded-lg bg-white/10 px-3 py-1.5 text-xs">
-              <span class="font-semibold text-emerald-300">● {user.username}</span>
+              <span class="font-semibold text-emerald-300" title={user.email ?? user.nickname}>● {user.nickname}</span>
               <span class="text-white/60">서버 동기화</span>
               <button
                 type="button"
@@ -550,7 +550,7 @@
           </h2>
           <p class="text-xs text-gray-500">
             {#if user}
-              계정({user.username})에 동기화된 프로젝트입니다.
+              계정({user.nickname})의 SPACE에 동기화된 프로젝트입니다.
             {:else}
               현재 이 브라우저(IndexedDB)에 저장됩니다. 로그인하면 서버에 동기화됩니다.
             {/if}

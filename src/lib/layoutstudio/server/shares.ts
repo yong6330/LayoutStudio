@@ -76,7 +76,7 @@ export function getSharedProject(
 
   const row = db
     .prepare(
-      `SELECT p.id AS project_id, p.name, p.data_json, u.username AS owner_name
+      `SELECT p.id AS project_id, p.name, p.data_json, COALESCE(NULLIF(TRIM(u.nickname), ''), u.username) AS owner_name
        FROM project_shares s
        JOIN projects p ON p.id = s.project_id
        JOIN users u ON u.id = p.owner_id

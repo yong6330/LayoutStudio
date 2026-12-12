@@ -21,7 +21,12 @@ const SCHEMA_SQL = `
     id TEXT PRIMARY KEY,
     username TEXT NOT NULL,
     username_lower TEXT NOT NULL UNIQUE,
+    nickname TEXT,
+    email TEXT,
+    email_lower TEXT,
     password_hash TEXT NOT NULL,
+    agreed_terms_at TEXT,
+    agreed_privacy_at TEXT,
     created_at TEXT NOT NULL
   );
 
@@ -132,6 +137,28 @@ const SCHEMA_SQL = `
   CREATE INDEX IF NOT EXISTS idx_apartment_floorplans_apt ON apartment_floorplans(apartment_id);
 `;
 
+const USER_MIGRATION_COLUMNS = [
+  'nickname',
+  'email',
+  'email_lower',
+  'agreed_terms_at',
+  'agreed_privacy_at',
+] as const;
+
+/** Safely upgrade pre-existing `users` tables to support separate nickname, email, and consent timestamps. */
+function migrateUsersTable(instance: DatabaseSync): void {
+  const columns = instance.prepare('PRAGMA table_info(users)').all() as { name: string }[];
+  const existing = new Set(columns.map((c) => c.name));
+  for (const col of USER_MIGRATION_COLUMNS) {
+    if (!existing.has(col)) {
+      instance.exec(`ALTER TABLE users ADD COLUMN ${col} TEXT`);
+    }
+  }
+  instance.exec(
+    'CREATE UNIQUE INDEX IF NOT EXISTS idx_users_email_lower ON users(email_lower) WHERE email_lower IS NOT NULL'
+  );
+}
+
 /** Seed curated Korean apartment complexes into an empty `apartments` table (idempotent). */
 export function seedApartmentsIfEmpty(instance: DatabaseSync): void {
   const row = instance.prepare('SELECT COUNT(*) AS cnt FROM apartments').get() as { cnt: number } | undefined;
@@ -184,6 +211,7 @@ export function getDb(dataDir?: string): DatabaseSync {
   const instance = new DatabaseSync(join(dir, 'layoutstudio.db'));
   try {
     instance.exec(SCHEMA_SQL);
+    migrateUsersTable(instance);
     seedApartmentsIfEmpty(instance);
   } catch (err) {
     try {

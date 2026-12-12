@@ -13,8 +13,12 @@ async function registerAndEnterSpace(page: Page, prefix: string, maxWidth?: numb
   const authDialog = page.getByRole('dialog');
   await expect(authDialog).toBeVisible();
   await authDialog.getByRole('button', { name: '회원가입', exact: true }).click();
-  await authDialog.getByLabel('닉네임').fill(uniqueUser(prefix));
+  const id = uniqueUser(prefix);
+  await authDialog.getByLabel('닉네임').fill(id);
+  await authDialog.getByLabel('아이디 (이메일)').fill(`${id}@example.com`);
   await authDialog.getByLabel('비밀번호').fill('password123');
+  await authDialog.getByLabel(/이용약관에 동의합니다/).check();
+  await authDialog.getByLabel(/개인정보처리방침에 동의합니다/).check();
   await authDialog.getByRole('button', { name: /가입하기|회원가입 완료/ }).click();
   await expect(page).toHaveURL(/\/space$/);
   if (maxWidth !== undefined) {

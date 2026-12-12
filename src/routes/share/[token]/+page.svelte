@@ -179,7 +179,7 @@
           href={resolve('/')}
           class="shrink-0 rounded-md border border-white/20 px-2.5 py-1 text-xs font-semibold text-white/85 hover:bg-white/10"
         >
-          LayoutStudio SPACE
+          LayoutStudio
         </a>
         <a
           href={resolve('/space')}

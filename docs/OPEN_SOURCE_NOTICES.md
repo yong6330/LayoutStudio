@@ -1,6 +1,6 @@
 # 오픈소스 라이선스 안내
 
-**LayoutStudio SPACE**는 MIT 라이선스의 오픈소스 프로젝트 `laanlabs/openPlan3D`를 코어 2D/3D 엔진으로 통합하여 구축되었습니다.
+**LayoutStudio**는 MIT 라이선스의 오픈소스 프로젝트 `laanlabs/openPlan3D`를 코어 2D/3D 엔진으로 통합하여 구축되었습니다.
 
 ## 코어 오픈소스 베이스
 
@@ -17,6 +17,14 @@
 | `Chunling1/OpenBIM-FloorPlan-AI` | https://github.com/Chunling1/OpenBIM-FloorPlan-AI | MIT | 선택적 PyTorch UNet/ResNet34 도면 세그멘테이션 가중치(`M2_DA_FT_v2_best.pt`) 및 HSV 주석 필터링 참조 (`vectorizer/server.py`) |
 | `pngjs` | https://github.com/pngjs/pngjs | MIT | 네이티브 바인딩 없는 순수 JavaScript PNG 디코더 |
 | `jpeg-js` | https://github.com/eugeneware/jpeg-js | BSD-3-Clause | 네이티브 바인딩 없는 순수 JavaScript JPEG 디코더 |
+
+## 개인정보처리방침·이용약관 템플릿 참조
+
+| 이름 | 저장소 | 라이선스 | 용도 |
+| --- | --- | --- | --- |
+| `kimlawtech/korean-privacy-terms` | https://github.com/kimlawtech/korean-privacy-terms | Apache-2.0 (`Copyright 2026 kimlawtech (SpeciAI) and contributors`) | 대한민국 「개인정보 보호법」(2025.4.21 지침·2026 개정) 및 공정위 표준약관 기반 참고 초안·라벨링 구조 참조 |
+
+고지 및 면책 전문은 [THIRD_PARTY_LICENSES/korean-privacy-terms-NOTICE.txt](../THIRD_PARTY_LICENSES/korean-privacy-terms-NOTICE.txt)에 보존되어 있습니다.
 
 ## `v0.1.0-alpha` 정적 아카이브 당시 주요 라이브러리
 

@@ -34,7 +34,7 @@
     const authParam = params.get('auth');
     if (!user && (authParam === 'login' || authParam === 'register')) {
       authInitialMode = authParam;
-      authMessage = 'LayoutStudio SPACE는 로그인 후 이용할 수 있습니다.';
+      authMessage = 'LayoutStudio는 로그인 후 이용할 수 있습니다.';
       authModalOpen = true;
     }
   });
@@ -76,13 +76,13 @@
 </script>
 
 <svelte:head>
-  <title>LayoutStudio SPACE</title>
+  <title>LayoutStudio</title>
   <meta
     name="description"
-    content="도면을 실측 공간으로, 가구 배치는 현실적으로. 2D 실측 편집과 3D 미리보기, 한국 아파트 평형, 기기 간 클라우드 동기화와 모바일 편집을 지원하는 LayoutStudio SPACE입니다."
+    content="도면을 실측 공간으로, 가구 배치는 현실적으로. 2D 실측 편집과 3D 미리보기, 한국 아파트 평형, 기기 간 클라우드 동기화와 모바일 편집을 지원하는 LayoutStudio입니다."
   />
   <meta property="og:type" content="website" />
-  <meta property="og:title" content="LayoutStudio SPACE" />
+  <meta property="og:title" content="LayoutStudio" />
   <meta
     property="og:description"
     content="도면을 실측 공간으로, 가구 배치는 현실적으로. 2D 실측 편집과 3D 미리보기를 브라우저에서."
@@ -91,10 +91,10 @@
   <meta property="og:image" content="https://layoutstudio.onestudio.kr/assets/preview-image.png" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
-  <meta property="og:site_name" content="LayoutStudio SPACE" />
+  <meta property="og:site_name" content="LayoutStudio" />
 
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="LayoutStudio SPACE" />
+  <meta name="twitter:title" content="LayoutStudio" />
   <meta
     name="twitter:description"
     content="도면을 실측 공간으로, 가구 배치는 현실적으로. 2D 실측 편집과 3D 미리보기를 브라우저에서."

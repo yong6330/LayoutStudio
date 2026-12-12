@@ -42,10 +42,11 @@ describe('LayoutStudio defaults', () => {
     expect(get(projectSettings).units).toBe('metric');
   });
 
-  it('brands app.html as LayoutStudio SPACE and preserves openPlan3D MIT notice', () => {
+  it('brands app.html as LayoutStudio and preserves openPlan3D MIT notice', () => {
     const appHtml = readFileSync('src/app.html', 'utf8');
     expect(appHtml).toContain('<html lang="ko">');
-    expect(appHtml).toContain('<title>LayoutStudio SPACE</title>');
+    expect(appHtml).toContain('<title>LayoutStudio</title>');
+    expect(appHtml).not.toContain('LayoutStudio SPACE');
     expect(readFileSync('THIRD_PARTY_NOTICES.md', 'utf8')).toContain('laanlabs/openPlan3D');
     expect(readFileSync('THIRD_PARTY_LICENSES/openPlan3D-MIT.txt', 'utf8')).toContain('MIT');
     expect(readFileSync('src/lib/components/toolbar/TopBar.svelte', 'utf8')).toContain('LayoutStudio');

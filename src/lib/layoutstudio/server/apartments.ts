@@ -427,7 +427,7 @@ export function getApartmentWithFloorplans(
 
   const fpRows = db
     .prepare(
-      `SELECT f.id, f.apartment_id, f.owner_id, u.username AS owner_name,
+      `SELECT f.id, f.apartment_id, f.owner_id, COALESCE(NULLIF(TRIM(u.nickname), ''), u.username) AS owner_name,
               f.area_label, f.area_sqm, f.bay_label, f.data_json, f.updated_at
        FROM apartment_floorplans f
        JOIN users u ON u.id = f.owner_id
@@ -600,8 +600,8 @@ export function registerApartmentFloorplan(
   }
 
   const userRow = db
-    .prepare('SELECT username FROM users WHERE id = ?')
-    .get(userId) as { username: string } | undefined;
+    .prepare("SELECT COALESCE(NULLIF(TRIM(nickname), ''), username) AS display_name FROM users WHERE id = ?")
+    .get(userId) as { display_name: string } | undefined;
   if (!userRow) {
     throw new ApartmentError(404, '사용자를 찾을 수 없습니다.');
   }
@@ -619,7 +619,7 @@ export function registerApartmentFloorplan(
     id,
     apartmentId,
     ownerId: userId,
-    ownerName: userRow.username,
+    ownerName: userRow.display_name,
     areaLabel,
     areaSqm,
     bayLabel,

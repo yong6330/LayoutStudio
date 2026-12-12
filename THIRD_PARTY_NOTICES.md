@@ -32,6 +32,15 @@ LayoutStudio (formerly `Layoutstudio`, archived at Git tags `v0.1.0-alpha` and `
 - License: BSD-3-Clause
 - Usage: Pure-JavaScript JPEG decoding for server-side floorplan vectorization (`src/lib/layoutstudio/server/vectorizer.ts`).
 
+## Privacy Policy & Terms Templates
+
+### `korean-privacy-terms` (`kimlawtech/korean-privacy-terms`)
+- Repository: https://github.com/kimlawtech/korean-privacy-terms
+- Copyright: `Copyright 2026 kimlawtech (SpeciAI) and contributors`
+- License: Apache-2.0
+- Notice & Legal Disclaimer: [THIRD_PARTY_LICENSES/korean-privacy-terms-NOTICE.txt](THIRD_PARTY_LICENSES/korean-privacy-terms-NOTICE.txt)
+- Usage: Reference templates and 6-card labeling summary structure for Korean PIPA (2025.4.21 guidelines / 2026 amendment) privacy policy and FTC-aligned terms of service (`src/lib/layoutstudio/legalContent.ts`, `docs/PRIVACY_POLICY.md`, `docs/TERMS_OF_SERVICE.md`).
+
 ## Historical References (`v0.1.0-alpha` Static Archive)
 
 The archived `v0.1.0-alpha` / `v0.1-static-archive` static prototype referenced the following libraries and projects:

@@ -8,11 +8,23 @@ const SESSION_TTL_SECONDS = 30 * 24 * 60 * 60;
 const SESSION_TTL_MS = SESSION_TTL_SECONDS * 1000;
 const SCRYPT_KEYLEN = 64;
 const DUMMY_SALT = '0000000000000000';
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export interface AuthUser {
   id: string;
   username: string;
+  nickname: string;
+  email: string | null;
   createdAt: string;
+}
+
+interface UserRow {
+  id: string;
+  username: string;
+  nickname?: string | null;
+  email?: string | null;
+  password_hash?: string;
+  created_at: string;
 }
 
 export class AuthError extends Error {
@@ -23,6 +35,18 @@ export class AuthError extends Error {
     this.name = 'AuthError';
     this.status = status;
   }
+}
+
+function rowToAuthUser(row: UserRow): AuthUser {
+  const trimmedNickname = typeof row.nickname === 'string' ? row.nickname.trim() : '';
+  const trimmedEmail = typeof row.email === 'string' ? row.email.trim() : '';
+  return {
+    id: row.id,
+    username: row.username,
+    nickname: trimmedNickname || row.username,
+    email: trimmedEmail || null,
+    createdAt: row.created_at,
+  };
 }
 
 function hashPassword(password: string): string {
@@ -61,12 +85,18 @@ function createSession(db: DatabaseSync, userId: string): string {
   return token;
 }
 
-/** Register a new user, enforce optional invite code, hash password with scrypt, and issue a session. */
+/**
+ * Register a new user with nickname, email (login ID), scrypt-hashed password,
+ * and mandatory terms/privacy consent, then issue a session.
+ */
 export function registerUser(
   db: DatabaseSync,
   input: {
-    username: string;
+    nickname: string;
+    email: string;
     password: string;
+    agreedTerms: boolean;
+    agreedPrivacy: boolean;
     inviteCode?: string;
     expectedInviteCode?: string;
   }
@@ -79,12 +109,17 @@ export function registerUser(
     }
   }
 
-  const username = typeof input.username === 'string' ? input.username.trim() : '';
-  if (username.length < 2 || username.length > 32) {
+  const nickname = typeof input.nickname === 'string' ? input.nickname.trim() : '';
+  if (nickname.length < 2 || nickname.length > 32) {
     throw new AuthError(400, '닉네임은 2자 이상 32자 이하로 입력해 주세요.');
   }
-  if (/[\x00-\x1f\x7f]/.test(username)) {
+  if (/[\x00-\x1f\x7f]/.test(nickname)) {
     throw new AuthError(400, '닉네임에 사용할 수 없는 문자가 포함되어 있습니다.');
+  }
+
+  const email = typeof input.email === 'string' ? input.email.trim() : '';
+  if (!email || email.length > 254 || /[\x00-\x1f\x7f]/.test(email) || !EMAIL_REGEX.test(email)) {
+    throw new AuthError(400, '올바른 이메일 주소를 입력해 주세요.');
   }
 
   const password = input.password;
@@ -95,24 +130,47 @@ export function registerUser(
     throw new AuthError(400, '비밀번호는 256자 이하로 입력해 주세요.');
   }
 
-  const usernameLower = username.toLowerCase();
-  const existing = db.prepare('SELECT id FROM users WHERE username_lower = ?').get(usernameLower);
-  if (existing) {
-    throw new AuthError(409, '이미 사용 중인 닉네임입니다.');
+  if (input.agreedTerms !== true || input.agreedPrivacy !== true) {
+    throw new AuthError(400, '이용약관 및 개인정보처리방침에 동의해야 가입할 수 있습니다.');
   }
 
+  const emailLower = email.toLowerCase();
+  const existing = db
+    .prepare('SELECT id FROM users WHERE email_lower = ? OR username_lower = ?')
+    .get(emailLower, emailLower);
+  if (existing) {
+    throw new AuthError(409, '이미 사용 중인 이메일입니다.');
+  }
+
+  const nowIso = new Date().toISOString();
   const user: AuthUser = {
     id: randomUUID(),
-    username,
-    createdAt: new Date().toISOString(),
+    username: email,
+    nickname,
+    email,
+    createdAt: nowIso,
   };
   const passwordHash = hashPassword(password);
 
   db.exec('BEGIN');
   try {
     db.prepare(
-      'INSERT INTO users (id, username, username_lower, password_hash, created_at) VALUES (?, ?, ?, ?, ?)'
-    ).run(user.id, user.username, usernameLower, passwordHash, user.createdAt);
+      `INSERT INTO users (
+         id, username, username_lower, nickname, email, email_lower,
+         password_hash, agreed_terms_at, agreed_privacy_at, created_at
+       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    ).run(
+      user.id,
+      user.username,
+      emailLower,
+      nickname,
+      email,
+      emailLower,
+      passwordHash,
+      nowIso,
+      nowIso,
+      nowIso
+    );
     const sessionToken = createSession(db, user.id);
     db.exec('COMMIT');
     return { user, sessionToken };
@@ -123,33 +181,42 @@ export function registerUser(
       /* ignore rollback error */
     }
     if (err instanceof Error && err.message.includes('UNIQUE constraint')) {
-      throw new AuthError(409, '이미 사용 중인 닉네임입니다.');
+      throw new AuthError(409, '이미 사용 중인 이메일입니다.');
     }
     throw err;
   }
 }
 
-/** Verify credentials (case-insensitive username) and create a new session token on success. */
+/** Verify credentials (case-insensitive email or legacy username) and create a new session token on success. */
 export function loginUser(
   db: DatabaseSync,
-  input: { username: string; password: string }
+  input: { email?: string; username?: string; password: string }
 ): { user: AuthUser; sessionToken: string } | null {
-  if (typeof input.username !== 'string' || typeof input.password !== 'string') {
+  const rawIdentifier =
+    typeof input.email === 'string'
+      ? input.email
+      : typeof input.username === 'string'
+        ? input.username
+        : null;
+  if (rawIdentifier === null || typeof input.password !== 'string') {
     return null;
   }
-  const usernameLower = input.username.trim().toLowerCase();
-  if (!usernameLower || input.password.length === 0 || input.password.length > 256) {
+  const identifierLower = rawIdentifier.trim().toLowerCase();
+  if (!identifierLower || input.password.length === 0 || input.password.length > 256) {
     return null;
   }
 
   const row = db
-    .prepare('SELECT id, username, password_hash, created_at FROM users WHERE username_lower = ?')
-    .get(usernameLower) as
-    | { id: string; username: string; password_hash: string; created_at: string }
-    | undefined;
+    .prepare(
+      `SELECT id, username, nickname, email, password_hash, created_at
+       FROM users
+       WHERE email_lower = ? OR username_lower = ?
+       LIMIT 1`
+    )
+    .get(identifierLower, identifierLower) as (UserRow & { password_hash: string }) | undefined;
 
   if (!row) {
-    // Equalize work on missing accounts to avoid username enumeration by timing.
+    // Equalize work on missing accounts to avoid account enumeration by timing.
     scryptSync(input.password, DUMMY_SALT, SCRYPT_KEYLEN);
     return null;
   }
@@ -160,7 +227,7 @@ export function loginUser(
 
   const sessionToken = createSession(db, row.id);
   return {
-    user: { id: row.id, username: row.username, createdAt: row.created_at },
+    user: rowToAuthUser(row),
     sessionToken,
   };
 }
@@ -171,12 +238,12 @@ export function getUserBySessionToken(db: DatabaseSync, token: string): AuthUser
   const tokenHash = hashSessionToken(token);
   const row = db
     .prepare(
-      `SELECT u.id, u.username, u.created_at, s.expires_at
+      `SELECT u.id, u.username, u.nickname, u.email, u.created_at, s.expires_at
        FROM sessions s
        JOIN users u ON u.id = s.user_id
        WHERE s.token_hash = ?`
     )
-    .get(tokenHash) as { id: string; username: string; created_at: string; expires_at: string } | undefined;
+    .get(tokenHash) as (UserRow & { expires_at: string }) | undefined;
 
   if (!row) return null;
 
@@ -186,7 +253,7 @@ export function getUserBySessionToken(db: DatabaseSync, token: string): AuthUser
     return null;
   }
 
-  return { id: row.id, username: row.username, createdAt: row.created_at };
+  return rowToAuthUser(row);
 }
 
 /** Delete a session by raw token. */

@@ -1,8 +1,11 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { PNG } from 'pngjs';
 
 const PNG_1X1_BASE64 =
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+
+const EXPECTED_FOOTER_LINKS = ['고객지원', '이용안내', '개인정보처리방침', '전체 안내'] as const;
+const EXPECTED_FOOTER_HREFS = ['/about#support', '/about#guide', '/privacy', '/about'] as const;
 
 function synthesizeMultiRoomPngBuffer(): Buffer {
   const width = 300;
@@ -37,17 +40,49 @@ function uniqueUser(prefix: string): string {
   return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
 }
 
-test.describe('LayoutStudio landing page, auth gate, SPACE dashboard, share clone, and about flow', () => {
-  test('renders landing at /, gates /space & /editor, registers into /space, creates/shares/publishes, logs out, and clones in fresh context', async ({
+async function registerViaModal(
+  authDialog: Locator,
+  nickname: string,
+  email: string,
+  password = 'password123'
+) {
+  await authDialog.getByRole('button', { name: '회원가입', exact: true }).click();
+  await authDialog.getByLabel('닉네임').fill(nickname);
+  await authDialog.getByLabel('아이디 (이메일)').fill(email);
+  await authDialog.getByLabel('비밀번호').fill(password);
+  await authDialog.getByLabel(/이용약관에 동의합니다/).check();
+  await authDialog.getByLabel(/개인정보처리방침에 동의합니다/).check();
+  await authDialog.getByRole('button', { name: /가입하기|회원가입 완료/ }).click();
+}
+
+async function expectStandardFooter(page: Page) {
+  const footer = page.locator('footer');
+  await expect(footer).toBeVisible();
+  await expect(footer.locator('img[alt="ONESTUDIO"]:visible')).toBeVisible();
+  const navLinks = footer.getByRole('navigation').getByRole('link');
+  await expect(navLinks).toHaveCount(4);
+  await expect(navLinks).toHaveText([...EXPECTED_FOOTER_LINKS]);
+  for (let i = 0; i < EXPECTED_FOOTER_HREFS.length; i++) {
+    await expect(navLinks.nth(i)).toHaveAttribute('href', EXPECTED_FOOTER_HREFS[i]);
+  }
+}
+
+test.describe('LayoutStudio landing page, auth gate, SPACE dashboard, share clone, and legal pages', () => {
+  test('renders landing at /, enforces consent on signup, gates /space & /editor, creates/shares/publishes, logs out, and clones in fresh context', async ({
     page,
     browser,
   }) => {
-    const ownerName = uniqueUser('owner');
-    const clonerName = uniqueUser('cloner');
+    const ownerTag = uniqueUser('owner');
+    const ownerNick = `별명_${ownerTag}`;
+    const ownerEmail = `${ownerTag}@example.com`;
+    const clonerTag = uniqueUser('cloner');
+    const clonerNick = `복제_${clonerTag}`;
+    const clonerEmail = `${clonerTag}@example.com`;
 
-    // 1. Root `/` renders restored ONE STUDIO LayoutStudio SPACE landing page
+    // 1. Root `/` renders ONESTUDIO LayoutStudio landing page without "LayoutStudio SPACE"
     await page.goto('/');
     await expect(page).toHaveURL(/\/$/);
+    await expect(page).toHaveTitle('LayoutStudio');
     await expect(page.getByRole('heading', { name: /도면을 실측 공간으로/ })).toBeVisible();
     await expect(page.getByRole('button', { name: 'SPACE 시작하기' }).first()).toBeVisible();
     await expect(page.getByRole('button', { name: /로그인\s*\/\s*회원가입/ })).toBeVisible();
@@ -55,6 +90,7 @@ test.describe('LayoutStudio landing page, auth gate, SPACE dashboard, share clon
     await expect(page.getByRole('heading', { name: '2D 실측 편집 + 3D 미리보기' })).toBeVisible();
     await expect(page.locator('body')).not.toContainText('v0.1.0-alpha');
     await expect(page.locator('body')).not.toContainText('Layoutstudio');
+    await expect(page.locator('body')).not.toContainText('LayoutStudio SPACE');
     await expect(page.locator('meta[property="og:url"]')).toHaveAttribute(
       'content',
       'https://layoutstudio.onestudio.kr/'
@@ -63,20 +99,14 @@ test.describe('LayoutStudio landing page, auth gate, SPACE dashboard, share clon
       'content',
       /\/assets\/preview-image\.png$/
     );
-
-    // Footer doc modal opens and closes cleanly
-    await page.locator('footer').getByRole('button', { name: '개인정보처리방침' }).click();
-    const docModal = page.locator('.doc-modal').getByRole('dialog');
-    await expect(docModal).toBeVisible();
-    await docModal.getByRole('button', { name: '닫기' }).click();
-    await expect(docModal).toBeHidden();
+    await expectStandardFooter(page);
 
     // 2. Unauthenticated access to `/editor` redirects to `/?auth=login&next=%2Feditor` with AuthModal open
     await page.goto('/editor');
     await expect(page).toHaveURL(/\/\?auth=login&next=%2Feditor/);
     const editorGateDialog = page.getByRole('dialog');
     await expect(editorGateDialog).toBeVisible();
-    await expect(editorGateDialog.getByText(/LayoutStudio SPACE는 로그인 후 이용할 수 있습니다/)).toBeVisible();
+    await expect(editorGateDialog.getByText(/LayoutStudio는 로그인 후 이용할 수 있습니다/)).toBeVisible();
     await editorGateDialog.getByRole('button', { name: '취소', exact: true }).click();
     await expect(editorGateDialog).toBeHidden();
 
@@ -85,20 +115,29 @@ test.describe('LayoutStudio landing page, auth gate, SPACE dashboard, share clon
     await expect(page).toHaveURL(/\/\?auth=login&next=%2Fspace/);
     const authDialog = page.getByRole('dialog');
     await expect(authDialog).toBeVisible();
-    await expect(authDialog.getByText(/LayoutStudio SPACE는 로그인 후 이용할 수 있습니다/)).toBeVisible();
+    await expect(authDialog.getByText(/LayoutStudio는 로그인 후 이용할 수 있습니다/)).toBeVisible();
 
-    // Register via AuthModal -> navigates straight to `/space`
+    // Signup without checking consent checkboxes is rejected
     await authDialog.getByRole('button', { name: '회원가입', exact: true }).click();
-    await authDialog.getByLabel('닉네임').fill(ownerName);
+    await authDialog.getByLabel('닉네임').fill(ownerNick);
+    await authDialog.getByLabel('아이디 (이메일)').fill(ownerEmail);
     await authDialog.getByLabel('비밀번호').fill('password123');
+    await authDialog.getByRole('button', { name: /가입하기|회원가입 완료/ }).click();
+    await expect(authDialog.getByRole('alert')).toContainText(/동의해야 가입할 수 있습니다/);
+
+    // Check consent checkboxes -> navigates straight to `/space`
+    await authDialog.getByLabel(/이용약관에 동의합니다/).check();
+    await authDialog.getByLabel(/개인정보처리방침에 동의합니다/).check();
     await authDialog.getByRole('button', { name: /가입하기|회원가입 완료/ }).click();
 
     await expect(page).toHaveURL(/\/space$/);
-    await expect(page.locator('header').getByText(ownerName)).toBeVisible();
+    await expect(page).toHaveTitle('내 SPACE · LayoutStudio');
+    await expect(page.locator('header').getByText(ownerNick)).toBeVisible();
+    await expect(page.locator('header')).not.toContainText(ownerEmail);
     await expect(page.locator('header').getByRole('link', { name: '랜딩 페이지' })).toBeVisible();
     const apt84Button = page.getByRole('button', { name: /84㎡ 4Bay 판상형/ });
     await expect(apt84Button).toBeVisible();
-    await expect(page.locator('footer').getByRole('link', { name: '이용안내' })).toBeVisible();
+    await expectStandardFooter(page);
 
     // 4. Click "84㎡ 4Bay 판상형" → navigate to `/editor` with canvas rendered
     await apt84Button.click();
@@ -155,16 +194,17 @@ test.describe('LayoutStudio landing page, auth gate, SPACE dashboard, share clon
     await expect(publishDialog.getByText(/공개되었습니다/)).toBeVisible();
     await publishDialog.getByRole('button', { name: '닫기', exact: true }).last().click();
 
-    // Verify synced My Projects entry and published template are visible on `/space`
+    // Verify synced My Projects entry and published template (displaying nickname, not email) are visible on `/space`
     await page.goto('/space');
     await expect(
       page.locator('section[aria-labelledby="ls-my-projects-heading"]').getByText('84㎡ 4Bay 판상형')
     ).toBeVisible();
     await expect(page.getByText(templateName)).toBeVisible();
+    await expect(page.locator('body')).not.toContainText(ownerEmail);
 
-    // Verify signed-in landing `/` shows "내 SPACE 열기", username badge, and logout
+    // Verify signed-in landing `/` shows "내 SPACE 열기", nickname badge, and logout
     await page.goto('/');
-    await expect(page.locator('header').getByText(ownerName)).toBeVisible();
+    await expect(page.locator('header').getByText(ownerNick)).toBeVisible();
     const openSpaceLink = page.locator('header').getByRole('link', { name: '내 SPACE 열기' });
     await expect(openSpaceLink).toBeVisible();
     await openSpaceLink.click();
@@ -181,6 +221,8 @@ test.describe('LayoutStudio landing page, auth gate, SPACE dashboard, share clon
       const guestPage = await freshContext.newPage();
       await guestPage.goto(sharePath);
       await expect(guestPage.getByText(/읽기 전용/)).toBeVisible();
+      await expect(guestPage.getByText(ownerNick)).toBeVisible();
+      await expect(guestPage.locator('body')).not.toContainText(ownerEmail);
       await expect(guestPage.getByRole('application').locator('canvas').first()).toBeVisible();
       await guestPage.getByRole('button', { name: '3D', exact: true }).click();
       await expect(guestPage.getByRole('button', { name: '3D', exact: true })).toHaveClass(/text-slate-800/);
@@ -196,10 +238,7 @@ test.describe('LayoutStudio landing page, auth gate, SPACE dashboard, share clon
       const guestAuthDialog = guestPage.getByRole('dialog');
       await expect(guestAuthDialog).toBeVisible();
       await expect(guestAuthDialog.getByText(/내 프로젝트로 복제하려면 로그인/)).toHaveClass(/text-blue-700/);
-      await guestAuthDialog.getByRole('button', { name: '회원가입', exact: true }).click();
-      await guestAuthDialog.getByLabel('닉네임').fill(clonerName);
-      await guestAuthDialog.getByLabel('비밀번호').fill('password123');
-      await guestAuthDialog.getByRole('button', { name: /가입하기|회원가입 완료/ }).click();
+      await registerViaModal(guestAuthDialog, clonerNick, clonerEmail);
 
       await expect(guestPage).toHaveURL(/\/editor\?id=/);
       await expect(guestPage.getByRole('application').locator('canvas').first()).toBeVisible();
@@ -211,16 +250,13 @@ test.describe('LayoutStudio landing page, auth gate, SPACE dashboard, share clon
   test('supports 1-click floorplan image upload into BackgroundFitBar, v0.1 JSON import, and editor logout redirect', async ({
     page,
   }) => {
-    const username = uniqueUser('imguser');
+    const tag = uniqueUser('imguser');
     await page.goto('/');
 
     // Register via landing CTA -> lands inside `/space`
     await page.getByRole('button', { name: 'SPACE 시작하기' }).first().click();
     const authDialog = page.getByRole('dialog');
-    await authDialog.getByRole('button', { name: '회원가입', exact: true }).click();
-    await authDialog.getByLabel('닉네임').fill(username);
-    await authDialog.getByLabel('비밀번호').fill('password123');
-    await authDialog.getByRole('button', { name: /가입하기|회원가입 완료/ }).click();
+    await registerViaModal(authDialog, tag, `${tag}@example.com`);
     await expect(page).toHaveURL(/\/space$/);
 
     // 1. "내 도면 이미지로 시작" opens `/editor` with BackgroundFitBar active
@@ -274,21 +310,61 @@ test.describe('LayoutStudio landing page, auth gate, SPACE dashboard, share clon
     await expect(page.getByRole('button', { name: 'SPACE 시작하기' }).first()).toBeVisible();
   });
 
-  test('renders ONE STUDIO, LayoutStudio, and openPlan3D MIT attribution on /about', async ({ page }) => {
+  test('renders /about, /privacy, and /terms with ONESTUDIO logo, 4-link footer, 6-card labeling, and licenses', async ({
+    page,
+  }) => {
+    // 1. /about ("전체 안내")
     await page.goto('/about');
-    await expect(page.locator('#creator').getByText(/ONE STUDIO · 용석희/)).toBeVisible();
-    await expect(page.getByRole('heading', { name: /LayoutStudio SPACE/ })).toBeVisible();
-    await expect(page.locator('#licenses').getByRole('heading', { name: /openPlan3D/ })).toBeVisible();
+    await expect(page).toHaveTitle('전체 안내 · LayoutStudio');
+    await expect(page.getByRole('heading', { name: 'LayoutStudio 안내 및 법적 고지' })).toBeVisible();
+    await expect(page.locator('body')).not.toContainText('LayoutStudio SPACE');
+    await expect(page.locator('#support')).toContainText('yong6330@onestudio.kr');
+    await expect(page.locator('#guide')).toContainText('아파트 이름 검색');
+    await expect(page.locator('#legal').getByRole('link', { name: /개인정보처리방침/ })).toHaveAttribute('href', '/privacy');
+    await expect(page.locator('#legal').getByRole('link', { name: /이용약관/ })).toHaveAttribute('href', '/terms');
+    await expect(page.locator('#licenses').getByRole('heading', { name: 'laanlabs/openPlan3D', exact: true })).toBeVisible();
     await expect(page.locator('#licenses').getByRole('heading', { name: /OpenBIM-FloorPlan-AI/ })).toBeVisible();
+    await expect(page.locator('#licenses').getByRole('heading', { name: /korean-privacy-terms/ })).toBeVisible();
     await expect(page.locator('#licenses').getByText('MIT License', { exact: true }).first()).toBeVisible();
-    await expect(page.getByRole('link', { name: /랜딩 페이지/ })).toHaveAttribute('href', '/');
-    await expect(page.getByRole('link', { name: /내 SPACE/ })).toHaveAttribute('href', '/space');
+    await expect(page.locator('#licenses').getByText('Apache-2.0', { exact: true })).toBeVisible();
+    await expect(page.locator('#creator').getByText(/ONESTUDIO · 용석희/)).toBeVisible();
+    await expect(page.locator('header').getByRole('link', { name: /랜딩 페이지/ })).toHaveAttribute('href', '/');
+    await expect(page.locator('header').getByRole('link', { name: /내 SPACE/ })).toHaveAttribute('href', '/space');
+    await expectStandardFooter(page);
+
+    // 2. /privacy (6-card labeling + 제1조~제13조 + 구제기관)
+    await page.goto('/privacy');
+    await expect(page).toHaveTitle('개인정보처리방침 · LayoutStudio');
+    await expect(page.getByRole('heading', { name: 'LayoutStudio 개인정보처리방침' })).toBeVisible();
+    await expect(page.locator('body')).not.toContainText('LayoutStudio SPACE');
+    const itemsCard = page.getByRole('button', { name: /수집 항목/ });
+    await expect(itemsCard).toBeVisible();
+    await itemsCard.click();
+    await expect(page.getByText(/scrypt 단방향 해시/).first()).toBeVisible();
+    for (const label of ['처리 목적', '보유 기간', '처리 위탁·국외 경유', '권리 행사', '개인정보 보호책임자']) {
+      await expect(page.getByRole('button', { name: new RegExp(label) })).toBeVisible();
+    }
+    await expect(page.getByRole('heading', { name: /제1조/ })).toBeVisible();
+    await expect(page.getByRole('heading', { name: /제13조/ })).toBeVisible();
+    await expect(page.getByText(/전송요구권/).first()).toBeVisible();
+    await expect(page.getByText(/1833-6972/)).toBeVisible();
+    await expectStandardFooter(page);
+
+    // 3. /terms (제1조~제11조)
+    await page.goto('/terms');
+    await expect(page).toHaveTitle('이용약관 · LayoutStudio');
+    await expect(page.getByRole('heading', { name: 'LayoutStudio 이용약관' })).toBeVisible();
+    await expect(page.locator('body')).not.toContainText('LayoutStudio SPACE');
+    await expect(page.getByRole('heading', { name: /제1조/ })).toBeVisible();
+    await expect(page.getByRole('heading', { name: /제11조/ })).toBeVisible();
+    await expect(page.getByText(/만 14세 이상/).first()).toBeVisible();
+    await expectStandardFooter(page);
   });
 
   test('searches apartment complex, AI-vectorizes PNG floorplan, registers vector floorplan, and re-opens cleanly', async ({
     page,
   }) => {
-    const username = uniqueUser('aptvec');
+    const tag = uniqueUser('aptvec');
     let registeredFloorplanId: string | null = null;
 
     try {
@@ -300,10 +376,7 @@ test.describe('LayoutStudio landing page, auth gate, SPACE dashboard, share clon
 
       const authDialog = page.getByRole('dialog');
       await expect(authDialog).toBeVisible();
-      await authDialog.getByRole('button', { name: '회원가입', exact: true }).click();
-      await authDialog.getByLabel('닉네임').fill(username);
-      await authDialog.getByLabel('비밀번호').fill('password123');
-      await authDialog.getByRole('button', { name: /가입하기|회원가입 완료/ }).click();
+      await registerViaModal(authDialog, tag, `${tag}@example.com`);
       await expect(page).toHaveURL(/\/space$/);
 
       // 2. Search "래미안 원베일리" -> select -> verify area buttons (84㎡) appear

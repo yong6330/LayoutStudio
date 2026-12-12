@@ -220,8 +220,8 @@ describe('Vector-Only Shared Templates', () => {
 
   it('publishes stripped templates to SQLite and blocks non-owner deletion', () => {
     const db = getDb(dir);
-    const alice = registerUser(db, { username: 'alice', password: 'password1' }).user;
-    const bob = registerUser(db, { username: 'bob', password: 'password2' }).user;
+    const alice = registerUser(db, { nickname: 'alice', email: 'alice@example.com', password: 'password1', agreedTerms: true, agreedPrivacy: true }).user;
+    const bob = registerUser(db, { nickname: 'bob', email: 'bob@example.com', password: 'password2', agreedTerms: true, agreedPrivacy: true }).user;
 
     const project = makeMultiFloorProjectWithImages();
     const record = publishSharedTemplate(db, alice.id, {
@@ -278,8 +278,8 @@ describe('Vector-Only Shared Templates', () => {
 
   it('enforces auth, vector stripping, and owner checks on /api/layoutstudio/templates routes', async () => {
     const db = getDb(dir);
-    const alice = registerUser(db, { username: 'alice', password: 'password1' }).user;
-    const bob = registerUser(db, { username: 'bob', password: 'password2' }).user;
+    const alice = registerUser(db, { nickname: 'alice', email: 'alice@example.com', password: 'password1', agreedTerms: true, agreedPrivacy: true }).user;
+    const bob = registerUser(db, { nickname: 'bob', email: 'bob@example.com', password: 'password2', agreedTerms: true, agreedPrivacy: true }).user;
 
     // 1. Unauthenticated POST -> 401
     const unauthPost = await templatesPost(

@@ -1,7 +1,7 @@
-# LayoutStudio SPACE
+# LayoutStudio
 
-**LayoutStudio SPACE**는 한국 아파트·주거 공간에 맞춘 2D/3D 평면도 및 가구 배치 웹 플래너입니다.  
-실측 축척 도면 이미지 오버레이, 표준 한국형 평면 템플릿, 실시간 3D 뷰어, 서버 동기화·공유 링크, 모바일 터치 편집을 모두 브라우저에서 제공합니다.
+**LayoutStudio**는 한국 아파트·주거 공간에 맞춘 2D/3D 평면도 및 가구 배치 웹 플래너입니다.  
+실측 축척 도면 이미지 오버레이, 표준 한국형 평면 템플릿, 실시간 3D 뷰어, SPACE 워크스페이스 클라우드 동기화·공유 링크, 모바일 터치 편집을 모두 브라우저에서 제공합니다.
 
 - 운영 도메인: `https://layout.onestudio.kr` (`onestudio` Windows 호스트)
 - 기존 v0.1 정적 프로토타입: Git 태그 `v0.1-static-archive` / `v0.1.0-alpha`에 보존됨
@@ -31,7 +31,7 @@
 
 ## 오픈소스 라이선스 (Open Source Credit)
 
-LayoutStudio SPACE v2는 퍼미시브 라이선스 오픈소스 프로젝트 **[`laanlabs/openPlan3D`](https://github.com/laanlabs/openPlan3D)** (MIT License, commit `05e792bdbb378dd32e9fbe024636d8cea7a7d13d`)를 코어 2D/3D 엔진으로 통합해 구축했습니다.
+LayoutStudio v2는 퍼미시브 라이선스 오픈소스 프로젝트 **[`laanlabs/openPlan3D`](https://github.com/laanlabs/openPlan3D)** (MIT License, commit `05e792bdbb378dd32e9fbe024636d8cea7a7d13d`)를 코어 2D/3D 엔진으로 통합해 구축했습니다.
 
 - MIT 라이선스 전문: [`THIRD_PARTY_LICENSES/openPlan3D-MIT.txt`](THIRD_PARTY_LICENSES/openPlan3D-MIT.txt)
 - 전체 오픈소스 및 `v0.1.0-alpha` 레거시 고지: [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md), [`docs/OPEN_SOURCE_NOTICES.md`](docs/OPEN_SOURCE_NOTICES.md)
@@ -83,7 +83,8 @@ npx playwright test tests/layoutstudio/ --project=chromium
 
 ## 제작자 및 라이선스
 
-- **Project:** ONE STUDIO
+- **Project:** ONESTUDIO
 - **Creator:** 용석희 / YONG Seokhee (YONSEI University MIRAE CAMPUS SW '24)
 - **Contact:** `yong6330@onestudio.kr` / `yong6330@yonsei.ac.kr`
+- **Legal:** [`docs/PRIVACY_POLICY.md`](docs/PRIVACY_POLICY.md), [`docs/TERMS_OF_SERVICE.md`](docs/TERMS_OF_SERVICE.md), [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md)
 - **License:** MIT (`THIRD_PARTY_LICENSES/openPlan3D-MIT.txt` 및 `package.json` 준수)
