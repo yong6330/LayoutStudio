@@ -9,18 +9,38 @@ async function registerAndEnterSpace(page: Page, prefix: string, maxWidth?: numb
   if (maxWidth !== undefined) {
     await expect(page.evaluate(() => document.documentElement.scrollWidth)).resolves.toBeLessThanOrEqual(maxWidth);
   }
-  await page.getByRole('button', { name: 'SPACE 시작하기' }).first().click();
-  const authDialog = page.getByRole('dialog');
-  await expect(authDialog).toBeVisible();
-  await authDialog.getByRole('button', { name: '회원가입', exact: true }).click();
+  await page.getByRole('link', { name: 'SPACE 시작하기' }).first().click();
+  await expect(page).toHaveURL(/\/login$/);
+  if (maxWidth !== undefined) {
+    await expect(page.evaluate(() => document.documentElement.scrollWidth)).resolves.toBeLessThanOrEqual(maxWidth);
+  }
+  await page.getByRole('link', { name: '처음이신가요? 회원가입' }).click();
+  await expect(page).toHaveURL(/\/signup/);
+  if (maxWidth !== undefined) {
+    await expect(page.evaluate(() => document.documentElement.scrollWidth)).resolves.toBeLessThanOrEqual(maxWidth);
+  }
+
   const id = uniqueUser(prefix);
-  await authDialog.getByLabel('닉네임').fill(id);
-  await authDialog.getByLabel('아이디 (이메일)').fill(`${id}@example.com`);
-  await authDialog.getByLabel('비밀번호').fill('password123');
-  await authDialog.getByLabel(/이용약관에 동의합니다/).check();
-  await authDialog.getByLabel(/개인정보처리방침에 동의합니다/).check();
-  await authDialog.getByRole('button', { name: /가입하기|회원가입 완료/ }).click();
+  await page.getByLabel(/아이디 \(이메일\)/).fill(`${id}@example.com`);
+  await page.getByLabel(/닉네임/).fill(id);
+  await page.getByLabel(/^비밀번호 \*/).fill('password123');
+  await page.getByLabel(/^비밀번호 확인 \*/).fill('password123');
+  await page.getByLabel('전체 동의').check();
+  await page.getByRole('button', { name: '회원가입', exact: true }).click();
   await expect(page).toHaveURL(/\/space$/);
+
+  const popup = page.getByRole('dialog');
+  await expect(popup).toBeVisible();
+  if (maxWidth !== undefined) {
+    await expect(page.evaluate(() => document.documentElement.scrollWidth)).resolves.toBeLessThanOrEqual(maxWidth);
+  }
+  for (let i = 0; i < 4; i++) {
+    if ((await popup.count()) === 0) break;
+    await popup.getByRole('button', { name: '다시 보지 않기', exact: true }).click();
+    await page.waitForTimeout(100);
+  }
+  await expect(popup).toHaveCount(0);
+
   if (maxWidth !== undefined) {
     await expect(page.evaluate(() => document.documentElement.scrollWidth)).resolves.toBeLessThanOrEqual(maxWidth);
   }

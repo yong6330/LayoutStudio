@@ -150,14 +150,30 @@ describe('Production Node server smoke test', () => {
     expect(imgRes.status).toBe(200);
   });
 
-  it('redirects unauthenticated GET /space and GET /editor to /?auth=login&next=...', async () => {
+  it('redirects unauthenticated GET /space and GET /editor to /login?next=... and supports /?auth=login compat', async () => {
     const spaceRes = await fetch(`${baseUrl}/space`, { redirect: 'manual' });
     expect(spaceRes.status).toBe(303);
-    expect(spaceRes.headers.get('location')).toBe('/?auth=login&next=%2Fspace');
+    expect(spaceRes.headers.get('location')).toBe('/login?next=%2Fspace');
 
     const editorRes = await fetch(`${baseUrl}/editor?id=test-1`, { redirect: 'manual' });
     expect(editorRes.status).toBe(303);
-    expect(editorRes.headers.get('location')).toBe('/?auth=login&next=%2Feditor%3Fid%3Dtest-1');
+    expect(editorRes.headers.get('location')).toBe('/login?next=%2Feditor%3Fid%3Dtest-1');
+
+    const legacyCompatRes = await fetch(`${baseUrl}/?auth=login&next=%2Fspace`, { redirect: 'manual' });
+    expect(legacyCompatRes.status).toBe(303);
+    expect(legacyCompatRes.headers.get('location')).toBe('/login?next=%2Fspace');
+
+    for (const [path, expectedTitle] of [
+      ['/login', '로그인 · LayoutStudio'],
+      ['/signup', '회원가입 · LayoutStudio'],
+      ['/support', '고객지원 · LayoutStudio'],
+    ] as const) {
+      const res = await fetch(`${baseUrl}${path}`);
+      expect(res.status, path).toBe(200);
+      const html = await res.text();
+      expect(html, path).toContain(`<title>${expectedTitle}</title>`);
+      expect(html, path).not.toContain('LayoutStudio SPACE');
+    }
   });
 
   it('accepts POST requests matching ORIGIN=https://layout.onestudio.kr', async () => {

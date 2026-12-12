@@ -24,7 +24,7 @@
     </div>
 
     <nav aria-label="서비스 정보 및 약관" class="flex flex-wrap items-center gap-4 font-medium text-gray-600">
-      <a href={`${resolve('/about')}#support`} class="hover:text-blue-600 hover:underline">고객지원</a>
+      <a href={resolve('/support')} class="hover:text-blue-600 hover:underline">고객지원</a>
       <a href={`${resolve('/about')}#guide`} class="hover:text-blue-600 hover:underline">이용안내</a>
       <a href={resolve('/privacy')} class="hover:text-blue-600 hover:underline">개인정보처리방침</a>
       <a href={resolve('/about')} class="hover:text-blue-600 hover:underline">전체 안내</a>

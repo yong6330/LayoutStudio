@@ -13,11 +13,10 @@
 
   interface Props {
     user: ClientAuthUser | null;
-    onOpenAuth: (mode?: 'login' | 'register') => void;
     onLogout: () => void | Promise<void>;
   }
 
-  let { user, onOpenAuth, onLogout }: Props = $props();
+  let { user, onLogout }: Props = $props();
 
   let rootEl: HTMLDivElement | undefined = $state();
   let activeDemoStep = $state<'0' | '1' | '2' | '3' | '4'>('0');
@@ -78,14 +77,14 @@
 
     <div class="header-actions">
       {#if user}
+        <a class="ghost-btn" href={resolve('/support')}>고객지원</a>
         <span class="user-badge" title={user.email ?? user.nickname}>● {user.nickname}</span>
         <button type="button" class="ghost-btn" onclick={onLogout}>로그아웃</button>
         <a class="primary-btn" href={resolve('/space')}>내 SPACE 열기</a>
       {:else}
-        <a class="ghost-btn" href="#support">후원하기</a>
-        <button type="button" class="primary-btn" onclick={() => onOpenAuth('login')}>
-          로그인 / 회원가입
-        </button>
+        <a class="ghost-btn" href={resolve('/support')}>고객지원</a>
+        <a class="secondary-btn" href={resolve('/login')}>로그인</a>
+        <a class="primary-btn" href={resolve('/signup')}>회원가입</a>
       {/if}
     </div>
   </header>
@@ -107,9 +106,7 @@
           {#if user}
             <a class="primary-btn large" href={resolve('/space')}>내 SPACE 열기</a>
           {:else}
-            <button type="button" class="primary-btn large" onclick={() => onOpenAuth('login')}>
-              SPACE 시작하기
-            </button>
+            <a class="primary-btn large" href={resolve('/login')}>SPACE 시작하기</a>
           {/if}
           <a class="secondary-btn large" href="#features">기능 살펴보기</a>
         </div>
@@ -503,9 +500,7 @@
         {#if user}
           <a class="primary-btn large" href={resolve('/space')}>내 SPACE 열기</a>
         {:else}
-          <button type="button" class="primary-btn large" onclick={() => onOpenAuth('login')}>
-            SPACE 시작하기
-          </button>
+          <a class="primary-btn large" href={resolve('/login')}>SPACE 시작하기</a>
         {/if}
       </div>
     </section>
@@ -522,7 +517,7 @@
     <div class="footer-right-stack">
       <p class="footer-copy">Copyright 2026 ONESTUDIO. All rights reserved.</p>
       <nav aria-label="서비스 정보 및 약관" class="footer-link-row">
-        <a href={`${resolve('/about')}#support`}>고객지원</a>
+        <a href={resolve('/support')}>고객지원</a>
         <a href={`${resolve('/about')}#guide`}>이용안내</a>
         <a href={resolve('/privacy')}>개인정보처리방침</a>
         <a href={resolve('/about')}>전체 안내</a>

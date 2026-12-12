@@ -135,6 +135,14 @@ const SCHEMA_SQL = `
     updated_at TEXT NOT NULL
   );
   CREATE INDEX IF NOT EXISTS idx_apartment_floorplans_apt ON apartment_floorplans(apartment_id);
+
+  CREATE TABLE IF NOT EXISTS notice_dismissals (
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    notice_id TEXT NOT NULL,
+    revision TEXT NOT NULL,
+    dismissed_at TEXT NOT NULL,
+    PRIMARY KEY (user_id, notice_id, revision)
+  );
 `;
 
 const USER_MIGRATION_COLUMNS = [

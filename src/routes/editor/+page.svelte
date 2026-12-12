@@ -158,7 +158,7 @@
       const session = await fetchAuthSession();
       if (!session.user) {
         const next = `${window.location.pathname}${window.location.search}`;
-        await goto(`${resolve('/')}?auth=login&next=${encodeURIComponent(next)}`, { replaceState: true });
+        await goto(`${resolve('/login')}?next=${encodeURIComponent(next)}`, { replaceState: true });
         return;
       }
       const url = new URL(window.location.href);

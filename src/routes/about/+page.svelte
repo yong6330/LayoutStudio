@@ -39,7 +39,8 @@
     <section id="support" class="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm">
       <h2 class="text-lg font-bold text-gray-900">고객지원 (Support)</h2>
       <p class="mt-2 text-sm leading-relaxed text-gray-600">
-        LayoutStudio 이용 중 발생한 버그 제보, 기능 개선 제안, 계정 탈퇴, 데이터 삭제 및 개인정보 권리 행사(열람·정정·삭제·처리정지·전송요구)는 아래 운영자 이메일로 문의해 주세요.
+        LayoutStudio 이용 중 발생한 버그 제보, 기능 개선 제안, 계정 탈퇴, 데이터 삭제 및 개인정보 권리 행사(열람·정정·삭제·처리정지·전송요구)는 아래 운영자 이메일로 문의하거나
+        <a href={resolve('/support')} class="font-semibold text-blue-600 underline hover:text-blue-700">고객지원 · 공지사항 허브</a>에서 업데이트 소식을 확인해 주세요.
       </p>
       <div class="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 text-sm">
         <div class="rounded-xl border border-slate-200 bg-slate-50 p-4">

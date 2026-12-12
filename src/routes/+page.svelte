@@ -2,12 +2,9 @@
   import { onMount } from 'svelte';
   import { goto, invalidateAll } from '$app/navigation';
   import { asset, resolve } from '$app/paths';
-  import { page } from '$app/state';
   import { t } from '$lib/i18n';
   import { isEmbedded } from '$lib/embed/session';
   import { fetchAuthSession, logoutAccount, type ClientAuthUser } from '$lib/layoutstudio/client/auth';
-  import { sanitizeNextPath } from '$lib/layoutstudio/navigation';
-  import AuthModal from '$lib/layoutstudio/components/AuthModal.svelte';
   import LandingPage from '$lib/layoutstudio/components/LandingPage.svelte';
   import type { PageData } from './$types';
 
@@ -16,28 +13,6 @@
   let embeddedFrame = $state(false);
   let localUser = $state<ClientAuthUser | null | undefined>(undefined);
   const user = $derived(localUser !== undefined ? localUser : data.user);
-
-  let authModalOpen = $state(false);
-  let authInitialMode = $state<'login' | 'register'>('login');
-  let authMessage = $state<string | null>(null);
-  let nextPath = $state('/space');
-  let handledSearch = '';
-
-  $effect(() => {
-    if (embeddedFrame) return;
-    const search = page.url.search;
-    if (search === handledSearch) return;
-    handledSearch = search;
-
-    const params = new URLSearchParams(search);
-    nextPath = sanitizeNextPath(params.get('next'), '/space');
-    const authParam = params.get('auth');
-    if (!user && (authParam === 'login' || authParam === 'register')) {
-      authInitialMode = authParam;
-      authMessage = 'LayoutStudio는 로그인 후 이용할 수 있습니다.';
-      authModalOpen = true;
-    }
-  });
 
   onMount(async () => {
     if (isEmbedded()) {
@@ -49,24 +24,6 @@
     const session = await fetchAuthSession();
     localUser = session.user;
   });
-
-  function openAuthModal(mode: 'login' | 'register' = 'login') {
-    authInitialMode = mode;
-    authMessage = null;
-    authModalOpen = true;
-  }
-
-  function closeAuthModal() {
-    authModalOpen = false;
-  }
-
-  async function handleAuthSuccess(loggedInUser: ClientAuthUser) {
-    localUser = loggedInUser;
-    authModalOpen = false;
-    authMessage = null;
-    const target = sanitizeNextPath(nextPath, '/space');
-    await goto(target, { invalidateAll: true });
-  }
 
   async function handleLogout() {
     await logoutAccount();
@@ -108,13 +65,5 @@
     {$t('embed.waiting')}
   </div>
 {:else}
-  <LandingPage {user} onOpenAuth={openAuthModal} onLogout={handleLogout} />
-  <AuthModal
-    open={authModalOpen}
-    initialMode={authInitialMode}
-    inviteRequired={data.inviteRequired}
-    message={authMessage}
-    onClose={closeAuthModal}
-    onSuccess={handleAuthSuccess}
-  />
+  <LandingPage {user} onLogout={handleLogout} />
 {/if}

@@ -26,6 +26,7 @@
   import ApartmentSearchSection from './ApartmentSearchSection.svelte';
   import AuthModal from './AuthModal.svelte';
   import LegalFooter from './LegalFooter.svelte';
+  import NoticePopupQueue from './NoticePopupQueue.svelte';
   import LibraryRestoreDialog from '$lib/components/LibraryRestoreDialog.svelte';
   import ProjectPackageDialog from '$lib/components/ProjectPackageDialog.svelte';
   import LibraryStorageNote from '$lib/components/LibraryStorageNote.svelte';
@@ -106,7 +107,7 @@
     inviteRequired = session.inviteRequired;
     authChecked = true;
     if (!session.user) {
-      await goto(`${resolve('/')}?auth=login&next=${encodeURIComponent('/space')}`, { replaceState: true });
+      await goto(`${resolve('/login')}?next=${encodeURIComponent('/space')}`, { replaceState: true });
       return;
     }
     await Promise.all([withLibraryError(refreshProjects), refreshSharedTemplates()]);
@@ -355,6 +356,10 @@
   onSuccess={handleAuthSuccess}
 />
 
+{#if user}
+  <NoticePopupQueue {user} />
+{/if}
+
 {#if restoreOpen}
   <LibraryRestoreDialog
     file={restoreFile}
@@ -397,6 +402,12 @@
           class="rounded-lg border border-white/20 px-3 py-1.5 text-xs font-medium text-white/85 transition-colors hover:bg-white/10 hover:text-white"
         >
           랜딩 페이지
+        </a>
+        <a
+          href={resolve('/support')}
+          class="rounded-lg border border-white/20 px-3 py-1.5 text-xs font-medium text-white/85 transition-colors hover:bg-white/10 hover:text-white"
+        >
+          고객지원 · 공지
         </a>
         <a
           href={resolve('/about')}

@@ -2222,6 +2222,7 @@
     }
 
     .ls-landing .header-actions > .ghost-btn,
+    .ls-landing .header-actions > .secondary-btn,
     .ls-landing .header-actions > .primary-btn {
         flex: 1 1 auto;
         min-width: 0;
